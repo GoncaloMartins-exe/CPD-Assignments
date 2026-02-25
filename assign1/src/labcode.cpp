@@ -1,14 +1,23 @@
 #include <stdio.h>
 #include <iostream>
+#include <fstream>
 #include <iomanip>
 #include <time.h>
 #include <cstdlib>
+#include <string>
 
 using namespace std;
 
 #define SYSTEMTIME clock_t
 
- 
+void cleanTerminal(){
+    #if defined(_WIN32) || defined(_WIN64)
+        system("cls");
+    #else
+        system("clear");
+    #endif
+}
+
 void OnMult(int m_ar, int m_br) 
 {
     SYSTEMTIME Time1, Time2;
@@ -78,6 +87,40 @@ void OnMultBlock(int m_ar, int m_br, int bkSize)
  
 }
 
+void loadFile(int &lin, int &col, int &blockSize){
+    string name;
+    ifstream file;
+    bool success = false;
+    char opt;
+
+    do{
+        cleanTerminal();
+        cout << "Insert the name of the file (e.g. matrix1.csv)" << endl;
+        cin >> name;
+
+        string path = "dataset/" + name;
+        file.open(path);
+
+        if(file.is_open()){
+            // forma do ficheiro por fazer
+
+
+            // colocar success = true em caso do formato estar correto
+        }
+        else{
+            cout << "Error!\nFile " << path << " not found!\n";
+            cout << "Try again? (y/n): ";
+            cin >> opt;
+            if(opt == 'n' || opt == 'N'){
+                cleanTerminal();
+                break;
+            }
+        }
+
+    } while (!success);
+}
+
+
 
 int main(int argc, char *argv[])
 {
@@ -85,9 +128,10 @@ int main(int argc, char *argv[])
     int op;
 
     do {
-        cout << endl << "1. Multiplication" << endl;
-        cout << "2. Line Multiplication" << endl;
-        cout << "3. Block Multiplication" << endl;
+        cout << "1. Import Matrix Data (External)" << endl;
+        cout << "2. Multiplication" << endl;
+        cout << "3. Line Multiplication" << endl;
+        cout << "4. Block Multiplication" << endl;
         cout << "0. Exit" << endl;
         cout << "Selection?: ";
         cin >> op;
@@ -95,18 +139,24 @@ int main(int argc, char *argv[])
         if (op == 0)
             break;
 
-        cout << "Dimensions: lins=cols ? ";
-        cin >> lin;
-        col = lin;
+        if(op == 1){
+            loadFile(lin, col, blockSize);
+        }
+
+        else{
+            cout << "Dimensions: lins=cols ? ";
+            cin >> lin;
+            col = lin;
+        }
 
         switch (op) {
-            case 1:
+            case 2:
                 OnMult(lin, col);
                 break;
-            case 2:
+            case 3:
                 OnMultLine(lin, col);
                 break;
-            case 3:
+            case 4:
                 cout << "Block Size? ";
                 cin >> blockSize;
                 OnMultBlock(lin, col, blockSize);
