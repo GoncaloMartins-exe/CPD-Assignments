@@ -98,17 +98,44 @@ void loadFile(int &lin, int &col, int &blockSize){
         cout << "Insert the name of the file (e.g. matrix1.csv)" << endl;
         cin >> name;
 
-        string path = "dataset/" + name;
-        file.open(path);
+        string file_path = "dataset/" + name;
+        std::ifstream file(file_path);
 
         if(file.is_open()){
-            // forma do ficheiro por fazer
+            int rows1, cols1;
+
+            file >> rows1 >> cols1;
+
+            int matrix1[rows1][cols1];
+
+            for(int i = 0; i < rows1; i++) {
+                for(int j = 0; j < cols1; j++) {
+                    file >> matrix1[i][j]; 
+
+                }
+            }
+
+            int rows2, cols2;
+
+            file >> rows2 >> cols2;
+
+            int matrix2[rows2][cols2];
+
+            for(int i = 0; i < rows2; i++) {
+                for(int j = 0; j < cols2; j++) {
+                    file >> matrix2[i][j]; 
+
+                }
+            }
 
 
-            // colocar success = true em caso do formato estar correto
+            file.close();
+
+
+            success = true;
         }
         else{
-            cout << "Error!\nFile " << path << " not found!\n";
+            cout << "Error!\nFile " << file_path << " not found!\n";
             cout << "Try again? (y/n): ";
             cin >> opt;
             if(opt == 'n' || opt == 'N'){
