@@ -39,11 +39,10 @@ int main() {
 
     file.close();
 
-    // Print matrices to verify
     std::cout << "Matrix 1:\n";
     for(int i = 0; i < rows1; i++) {
         for(int j = 0; j < cols1; j++) {
-            std::cout << matrix1[i][j]; 
+            std::cout << matrix1[i][j] << " "; 
 
         }
         std::cout << "\n";
@@ -52,7 +51,7 @@ int main() {
     std::cout << "\nMatrix 2:\n";
     for(int i = 0; i < rows2; i++) {
         for(int j = 0; j < cols2; j++) {
-            std::cout << matrix2[i][j]; 
+            std::cout << matrix2[i][j] << " "; 
 
         }
         std::cout << "\n";
