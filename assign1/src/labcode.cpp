@@ -106,12 +106,19 @@ void loadFile(int &lin, int &col, int &blockSize){
 
             file >> rows1 >> cols1;
 
+            if(rows1 <=0 || cols1 <= 0){
+                cout << "Invalid number of rows or columns for the first matrix";
+                break;
+            }
+
             int matrix1[rows1][cols1];
 
-            for(int i = 0; i < rows1; i++) {
-                for(int j = 0; j < cols1; j++) {
-                    file >> matrix1[i][j]; 
-
+            for (int i = 0; i < rows1; i++) {
+                for (int j = 0; j < cols1; j++) {
+                    if (!(file >> matrix1[i][j])) {
+                        cout << "Invalid format: not enough values for the first matrix.\n";
+                        break;
+                    }
                 }
             }
 
@@ -119,18 +126,23 @@ void loadFile(int &lin, int &col, int &blockSize){
 
             file >> rows2 >> cols2;
 
+            if(rows2 <=0 || cols2 <= 0){
+                cout << "Invalid number of rows or columns for the second matrix";
+                break;
+            }
+
             int matrix2[rows2][cols2];
 
-            for(int i = 0; i < rows2; i++) {
-                for(int j = 0; j < cols2; j++) {
-                    file >> matrix2[i][j]; 
-
+            for (int i = 0; i < rows2; i++) {
+                for (int j = 0; j < cols2; j++) {
+                    if (!(file >> matrix2[i][j])) {
+                        cout << "Invalid format: not enough values for second matrix.\n";
+                        break;
+                    }
                 }
             }
 
-
             file.close();
-
 
             success = true;
         }
