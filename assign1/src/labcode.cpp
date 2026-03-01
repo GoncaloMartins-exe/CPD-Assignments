@@ -8,6 +8,11 @@
 
 using namespace std;
 
+double *g_pha = NULL; // A
+double *g_phb = NULL; // B
+double *g_phc = NULL; // Result
+int g_lin1, g_col1, g_lin2, g_col2; // Dimensions
+
 #define SYSTEMTIME clock_t
 
 void cleanTerminal(){
@@ -87,55 +92,60 @@ void OnMultBlock(int m_ar, int m_br, int bkSize)
  
 }
 
-void loadFile(int &lin, int &col, int &blockSize){
+void loadFile(int &lin, int &col){
     string name;
-    ifstream file;
     bool success = false;
     char opt;
 
     do{
         cleanTerminal();
-        cout << "Insert the name of the file (e.g. matrix1.csv)" << endl;
+        cout << "Insert the name of the file (e.g. matrix1.txt): " << endl;
         cin >> name;
 
         string file_path = "dataset/" + name;
-        std::ifstream file(file_path);
+        ifstream file(file_path);
 
         if(file.is_open()){
-            int rows1, cols1;
+            file >> g_lin1 >> g_col1;
 
-            file >> rows1 >> cols1;
-
-            if(rows1 <=0 || cols1 <= 0){
+            if(g_lin1 <=0 || g_col1 <= 0){
                 cout << "Invalid number of rows or columns for the first matrix";
+                file.close();
                 break;
             }
 
-            int matrix1[rows1][cols1];
+            if (g_pha) free(g_pha);
+            g_pha = (double *)malloc((g_lin1 * g_col1) * sizeof(double));
 
-            for (int i = 0; i < rows1; i++) {
-                for (int j = 0; j < cols1; j++) {
-                    if (!(file >> matrix1[i][j])) {
+            for(int i = 0; i < g_lin1; i++){
+                for(int j = 0; j < g_col1; j++){
+                    if (!(file >> g_pha[i * g_col1 + j])){
                         cout << "Invalid format: not enough values for the first matrix.\n";
                         break;
                     }
                 }
             }
 
-            int rows2, cols2;
+            file >> g_lin2 >> g_col2;
 
-            file >> rows2 >> cols2;
-
-            if(rows2 <=0 || cols2 <= 0){
+            if(g_lin2 <=0 || g_col2 <= 0){
                 cout << "Invalid number of rows or columns for the second matrix";
+                file.close();
                 break;
             }
 
-            int matrix2[rows2][cols2];
+            if (g_col1 != g_lin2) {
+                cout << "Error: Unrealistic dimensions for multiplication (Col1 != Lin2)." << endl;
+                file.close();
+                break; 
+            }
 
-            for (int i = 0; i < rows2; i++) {
-                for (int j = 0; j < cols2; j++) {
-                    if (!(file >> matrix2[i][j])) {
+            if (g_phb) free(g_phb);
+            g_phb = (double *)malloc((g_lin2 * g_col2) * sizeof(double));
+
+            for(int i = 0; i < g_lin2; i++){
+                for(int j = 0; j < g_col2; j++){
+                    if (!(file >> g_phb[i * g_col2 + j])){
                         cout << "Invalid format: not enough values for second matrix.\n";
                         break;
                     }
@@ -143,7 +153,11 @@ void loadFile(int &lin, int &col, int &blockSize){
             }
 
             file.close();
-
+            
+            lin = g_lin1;
+            col = g_col1;
+            
+            cout << "Matrices loaded successfully! \n" << endl;
             success = true;
         }
         else{
@@ -179,7 +193,7 @@ int main(int argc, char *argv[])
             break;
 
         if(op == 1){
-            loadFile(lin, col, blockSize);
+            loadFile(lin, col);
         }
 
         else{
