@@ -31,19 +31,17 @@ void OnMult(int m_ar, int m_br)
     double temp;
     int i, j, k;
 
-    double *pha, *phb, *phc;
-
-    pha = (double *)malloc((m_ar * m_ar) * sizeof(double));
-    phb = (double *)malloc((m_ar * m_ar) * sizeof(double));
-    phc = (double *)malloc((m_ar * m_ar) * sizeof(double));
+    double matrixA[m_ar][m_ar];
+    double matrixB[m_br][m_br];
+    double matrixC[m_ar][m_br];
 
     for(i = 0; i < m_ar; i++)
         for(j = 0; j < m_ar; j++)
-            pha[i*m_ar + j] = 1.0;
+            matrixA[i][j] = 1.0;
 
     for(i = 0; i < m_br; i++)
         for(j = 0; j < m_br; j++)
-            phb[i*m_br + j] = (double)(i + 1);
+            matrixB[i][j] = (double)(i + 1);
 
     Time1 = clock();
 
@@ -54,9 +52,9 @@ void OnMult(int m_ar, int m_br)
             temp = 0;
             for(k = 0; k < m_ar; k++)
             {    
-                temp += pha[i*m_ar + k] * phb[k*m_br + j];
+                temp += matrixA[i][k] * matrixB[k][j];
             }
-            phc[i*m_ar + j] = temp;
+            matrixC[i][j] = temp;
         }
     }
 
@@ -69,13 +67,9 @@ void OnMult(int m_ar, int m_br)
     for(i = 0; i < 1; i++)
     {
         for(j = 0; j < min(10, m_br); j++)
-            cout << phc[j] << " ";
+            cout << matrixC[0][j] << " ";
     }
     cout << endl;
-
-    free(pha);
-    free(phb);
-    free(phc);
 }
 
 
