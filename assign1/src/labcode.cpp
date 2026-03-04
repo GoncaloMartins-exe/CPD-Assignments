@@ -22,10 +22,20 @@ void cleanTerminal(){
     #endif
 }
 
-void generateMatrix(double *matrix, int rows, int cols) {
+void generateMatrixA(double *matrix, int rows, int cols) {
     for (int i = 0; i<rows; i++){
         for (int j = 0; j<cols; j++){
-            matrix[i*cols + j] = (double)(rand() % 10);
+            matrix[i*cols + j] = 1.0;
+        }
+    }
+
+    return;
+}
+
+void generateMatrixB(double *matrix, int rows, int cols) {
+    for (int i = 0; i<rows; i++){
+        for (int j = 0; j<cols; j++){
+            matrix[i*cols + j] = (double)(i + 1);
         }
     }
 
@@ -201,10 +211,10 @@ void generateTests() {
     double *matrixA, *matrixB;
     matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
     matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-    generateMatrix(matrixA, blockSize, blockSize);
-    generateMatrix(matrixB, blockSize, blockSize);
+    generateMatrixA(matrixA, blockSize, blockSize);
+    generateMatrixB(matrixB, blockSize, blockSize);
 
-    printMatrix(matrixA, blockSize, blockSize);
+    printMatrix(matrixB, blockSize, blockSize);
 
     return;
 }
