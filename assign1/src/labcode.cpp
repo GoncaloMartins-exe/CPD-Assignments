@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <iostream>
 #include <fstream>
-#include <iomanip>
 #include <time.h>
 #include <cstdlib>
 #include <string>
@@ -23,6 +22,16 @@ void cleanTerminal(){
     #endif
 }
 
+void generateMatrix(double *matrix, int rows, int cols) {
+    for (int i = 0; i<rows; i++){
+        for (int j = 0; j<cols; j++){
+            matrix[i*cols + j] = (double)(rand() % 10);
+        }
+    }
+
+    return;
+}
+
 void OnMult(int m_ar, int m_br) 
 {
     SYSTEMTIME Time1, Time2;
@@ -31,17 +40,19 @@ void OnMult(int m_ar, int m_br)
     double temp;
     int i, j, k;
 
-    double matrixA[m_ar][m_ar];
-    double matrixB[m_br][m_br];
-    double matrixC[m_ar][m_br];
+    double *pha, *phb, *phc;
+
+    pha = (double *)malloc((m_ar * m_ar) * sizeof(double));
+    phb = (double *)malloc((m_br * m_br) * sizeof(double));
+    phc = (double *)malloc((m_ar * m_br) * sizeof(double));
 
     for(i = 0; i < m_ar; i++)
         for(j = 0; j < m_ar; j++)
-            matrixA[i][j] = 1.0;
+            pha[i*m_ar + j] = 1.0;
 
     for(i = 0; i < m_br; i++)
         for(j = 0; j < m_br; j++)
-            matrixB[i][j] = (double)(i + 1);
+            phb[i*m_br + j] = (double)(i + 1);
 
     Time1 = clock();
 
@@ -52,9 +63,9 @@ void OnMult(int m_ar, int m_br)
             temp = 0;
             for(k = 0; k < m_ar; k++)
             {    
-                temp += matrixA[i][k] * matrixB[k][j];
+                temp += pha[i*m_ar + k] * phb[k*m_br + j];
             }
-            matrixC[i][j] = temp;
+            phc[i*m_ar + j] = temp;
         }
     }
 
@@ -67,9 +78,13 @@ void OnMult(int m_ar, int m_br)
     for(i = 0; i < 1; i++)
     {
         for(j = 0; j < min(10, m_br); j++)
-            cout << matrixC[0][j] << " ";
+            cout << phc[j] << " ";
     }
     cout << endl;
+
+    free(pha);
+    free(phb);
+    free(phc);
 }
 
 
