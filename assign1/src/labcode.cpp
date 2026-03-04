@@ -32,6 +32,16 @@ void generateMatrix(double *matrix, int rows, int cols) {
     return;
 }
 
+void printMatrix(double* matrix, int rows, int cols) {
+    for (int i = 0; i<rows; i++){
+        for (int j = 0; j<cols; j++){
+            cout << matrix[i*cols + j] << " ";
+        }
+
+        cout << endl;
+    }
+}
+
 void OnMult(int m_ar, int m_br) 
 {
     SYSTEMTIME Time1, Time2;
@@ -182,10 +192,28 @@ void loadFile(int &lin, int &col){
     } while (!success);
 }
 
+void generateTests() {
+    int blockSize;
+
+    cout << "Block Size? ";
+    cin >> blockSize;
+
+    double *matrixA, *matrixB;
+    matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
+    matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
+    generateMatrix(matrixA, blockSize, blockSize);
+    generateMatrix(matrixB, blockSize, blockSize);
+
+    printMatrix(matrixA, blockSize, blockSize);
+
+    return;
+}
 
 
-int main(int argc, char *argv[])
-{
+
+int main(int argc, char *argv[]) {
+    srand(time(NULL));
+
     int lin, col, blockSize;
     int op;
 
@@ -194,6 +222,7 @@ int main(int argc, char *argv[])
         cout << "2. Multiplication" << endl;
         cout << "3. Line Multiplication" << endl;
         cout << "4. Block Multiplication" << endl;
+        cout << "5. Run tests" << endl;
         cout << "0. Exit" << endl;
         cout << "Selection?: ";
         cin >> op;
@@ -203,6 +232,10 @@ int main(int argc, char *argv[])
 
         if(op == 1){
             loadFile(lin, col);
+        }
+
+        else if(op == 5){
+            generateTests();
         }
 
         else{
