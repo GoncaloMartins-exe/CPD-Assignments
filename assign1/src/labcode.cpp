@@ -15,14 +15,6 @@ int g_lin1, g_col1, g_lin2, g_col2; // Dimensions
 
 #define SYSTEMTIME clock_t
 
-void cleanTerminal(){
-    #if defined(_WIN32) || defined(_WIN64)
-        system("cls");
-    #else
-        system("clear");
-    #endif
-}
-
 void OnMult(int m_ar, int m_br) 
 {
     SYSTEMTIME Time1, Time2;
@@ -92,99 +84,15 @@ void OnMultBlock(int m_ar, int m_br, int bkSize)
  
 }
 
-void loadFile(int &lin, int &col){
-    string name;
-    bool success = false;
-    char opt;
-
-    do{
-        cleanTerminal();
-        cout << "Insert the name of the file (e.g. matrix1.txt): " << endl;
-        cin >> name;
-
-        string file_path = "dataset/" + name;
-        ifstream file(file_path);
-
-        if(file.is_open()){
-            file >> g_lin1 >> g_col1;
-
-            if(g_lin1 <=0 || g_col1 <= 0){
-                cout << "Invalid number of rows or columns for the first matrix";
-                file.close();
-                break;
-            }
-
-            if (g_pha) free(g_pha);
-            g_pha = (double *)malloc((g_lin1 * g_col1) * sizeof(double));
-
-            for(int i = 0; i < g_lin1; i++){
-                for(int j = 0; j < g_col1; j++){
-                    if (!(file >> g_pha[i * g_col1 + j])){
-                        cout << "Invalid format: not enough values for the first matrix.\n";
-                        break;
-                    }
-                }
-            }
-
-            file >> g_lin2 >> g_col2;
-
-            if(g_lin2 <=0 || g_col2 <= 0){
-                cout << "Invalid number of rows or columns for the second matrix";
-                file.close();
-                break;
-            }
-
-            if (g_col1 != g_lin2) {
-                cout << "Error: Unrealistic dimensions for multiplication (Col1 != Lin2)." << endl;
-                file.close();
-                break; 
-            }
-
-            if (g_phb) free(g_phb);
-            g_phb = (double *)malloc((g_lin2 * g_col2) * sizeof(double));
-
-            for(int i = 0; i < g_lin2; i++){
-                for(int j = 0; j < g_col2; j++){
-                    if (!(file >> g_phb[i * g_col2 + j])){
-                        cout << "Invalid format: not enough values for second matrix.\n";
-                        break;
-                    }
-                }
-            }
-
-            file.close();
-            
-            lin = g_lin1;
-            col = g_col1;
-            
-            cout << "Matrices loaded successfully! \n" << endl;
-            success = true;
-        }
-        else{
-            cout << "Error!\nFile " << file_path << " not found!\n";
-            cout << "Try again? (y/n): ";
-            cin >> opt;
-            if(opt == 'n' || opt == 'N'){
-                cleanTerminal();
-                break;
-            }
-        }
-
-    } while (!success);
-}
-
-
-
 int main(int argc, char *argv[])
 {
     int lin, col, blockSize;
     int op;
 
     do {
-        cout << "1. Import Matrix Data (External)" << endl;
-        cout << "2. Multiplication" << endl;
-        cout << "3. Line Multiplication" << endl;
-        cout << "4. Block Multiplication" << endl;
+        cout << "1. Multiplication" << endl;
+        cout << "2. Line Multiplication" << endl;
+        cout << "3. Block Multiplication" << endl;
         cout << "0. Exit" << endl;
         cout << "Selection?: ";
         cin >> op;
@@ -192,24 +100,20 @@ int main(int argc, char *argv[])
         if (op == 0)
             break;
 
-        if(op == 1){
-            loadFile(lin, col);
-        }
-
         else{
-            cout << "Dimensions: lins=cols ? ";
+            cout << "Dimensions: lins=cols ?";
             cin >> lin;
             col = lin;
         }
 
         switch (op) {
-            case 2:
+            case 1:
                 OnMult(lin, col);
                 break;
-            case 3:
+            case 2:
                 OnMultLine(lin, col);
                 break;
-            case 4:
+            case 3:
                 cout << "Block Size? ";
                 cin >> blockSize;
                 OnMultBlock(lin, col, blockSize);
