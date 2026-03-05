@@ -7,20 +7,7 @@
 
 using namespace std;
 
-double *g_pha = NULL; // A
-double *g_phb = NULL; // B
-double *g_phc = NULL; // Result
-int g_lin1, g_col1, g_lin2, g_col2; // Dimensions
-
 #define SYSTEMTIME clock_t
-
-void cleanTerminal(){
-    #if defined(_WIN32) || defined(_WIN64)
-        system("cls");
-    #else
-        system("clear");
-    #endif
-}
 
 void generateMatrixA(double *matrix, int rows, int cols) {
     for (int i = 0; i<rows; i++){
@@ -43,8 +30,8 @@ void generateMatrixB(double *matrix, int rows, int cols) {
 }
 
 void printMatrix(double* matrix, int rows, int cols) {
-    for (int i = 0; i<rows; i++){
-        for (int j = 0; j<cols; j++){
+    for (int i = 0; i<1; i++){
+        for (int j = 0; j<min(10, cols); j++){
             cout << matrix[i*cols + j] << " ";
         }
 
@@ -63,7 +50,7 @@ void OnMult(double* matrixA, double* matrixB, double* matrixRes, int blockSize) 
     for(int i = 0; i < blockSize; i++) {
         for(int j = 0; j < blockSize; j++) {
 
-            temp = 0;
+            temp = 0.0;
             for(int k = 0; k < blockSize; k++) {    
                 temp += matrixA[i*blockSize + k] * matrixB[k*blockSize + j];
             }
@@ -77,26 +64,60 @@ void OnMult(double* matrixA, double* matrixB, double* matrixRes, int blockSize) 
          (double)(Time2 - Time1) / CLOCKS_PER_SEC);
     cout << st;
 
-    cout << "Result matrix: " << endl;
-    for(int i = 0; i < 1; i++) {
-        for(int j = 0; j < min(10, blockSize); j++)
-            cout << matrixRes[j] << " ";
-    }
-    cout << endl;
+    return;
 }
 
 
 // Line-by-line matrix multiplication
-void OnMultLine(int m_ar, int m_br)
+void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int blockSize)
 {
-   
+    SYSTEMTIME Time1, Time2;
+    char st[100];
+    double temp;
+
+    Time1 = clock();
+
+    for(int i = 0; i < blockSize; i++) {
+        for(int k = 0; k < blockSize; k++) {
+            for(int j = 0; j < blockSize; j++) {    
+                matrixRes[i*blockSize + j] += matrixA[i*blockSize + k] * matrixB[k*blockSize + j]; //TODO: CONSERTAR CODIGO PARA ADMITIR MATRIXRES != 0.0
+            }
+        }
+    }
+
+    Time2 = clock();
+    snprintf(st, sizeof(st), "Time: %3.3f seconds\n",
+         (double)(Time2 - Time1) / CLOCKS_PER_SEC);
+    cout << st;
+
+    return;
 }
 
 
 // Block matrix multiplication
-void OnMultBlock(int m_ar, int m_br, int bkSize)
-{
- 
+void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int blockSize) {
+    SYSTEMTIME Time1, Time2;
+    char st[100];
+    double temp;
+
+    Time1 = clock();
+
+    for(int i = 0; i < blockSize; i += blockSize){
+        for(int k = 0; k < blockSize; k += blockSize){
+            for(int j = 0; j < blockSize; j += blockSize){
+                // next step
+            }
+        }
+    }
+
+    Time2 = clock();
+    snprintf(st, sizeof(st), "Time: %3.3f seconds\n",
+         (double)(Time2 - Time1) / CLOCKS_PER_SEC);
+    cout << st;
+
+
+    //TODO: FINISH AND ALTER FORMAT TO MATCH REST
+
 }
 
 void generateTests() {
@@ -108,13 +129,17 @@ void generateTests() {
     double *matrixA, *matrixB, *matrixRes;
     matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
     matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-    matrixRes = (double *)malloc((blockSize * blockSize) * sizeof(double));
+    matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
     generateMatrixA(matrixA, blockSize, blockSize);
     generateMatrixB(matrixB, blockSize, blockSize);
 
     //printMatrix(matrixB, blockSize, blockSize);
 
     OnMult(matrixA, matrixB, matrixRes, blockSize);
+    OnMultLine(matrixA, matrixB, matrixRes, blockSize);
+    //TODO: ADD OTHER ALGORITHMS
+
+    printMatrix(matrixRes, blockSize, blockSize);
 
     free(matrixA);
     free(matrixB);
@@ -163,7 +188,7 @@ int main(int argc, char *argv[]) {
             case 3:
                 cout << "Block Size? ";
                 cin >> blockSize;
-                OnMultBlock(lin, col, blockSize);
+                //OnMultBlock(lin, col, blockSize);
                 break;
         }
 
