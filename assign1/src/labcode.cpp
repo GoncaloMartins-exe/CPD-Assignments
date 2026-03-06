@@ -29,6 +29,14 @@ void generateMatrixB(double *matrix, int rows, int cols) {
     return;
 }
 
+void resetMatrix(double *matrix, int rows, int cols) {
+    for(int i = 0; i<rows; i++){
+        for(int j = 0; j<cols; j++){
+            matrix[i*cols + j] = 0.0;
+        }
+    }
+}
+
 void printMatrix(double* matrix, int rows, int cols) {
     for (int i = 0; i<1; i++){
         for (int j = 0; j<min(10, cols); j++){
@@ -64,6 +72,9 @@ void OnMult(double* matrixA, double* matrixB, double* matrixRes, int blockSize) 
          (double)(Time2 - Time1) / CLOCKS_PER_SEC);
     cout << st;
 
+    printMatrix(matrixRes, blockSize, blockSize);
+    resetMatrix(matrixRes, blockSize, blockSize);
+    
     return;
 }
 
@@ -89,6 +100,9 @@ void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int blockSi
     snprintf(st, sizeof(st), "Time: %3.3f seconds\n",
          (double)(Time2 - Time1) / CLOCKS_PER_SEC);
     cout << st;
+
+    printMatrix(matrixRes, blockSize, blockSize);
+    resetMatrix(matrixRes, blockSize, blockSize);
 
     return;
 }
@@ -117,7 +131,10 @@ void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int blockS
 
 
     //TODO: FINISH AND ALTER FORMAT TO MATCH REST
+    printMatrix(matrixRes, blockSize, blockSize);
+    resetMatrix(matrixRes, blockSize, blockSize);
 
+    return;
 }
 
 void generateTests() {
@@ -133,13 +150,11 @@ void generateTests() {
     generateMatrixA(matrixA, blockSize, blockSize);
     generateMatrixB(matrixB, blockSize, blockSize);
 
-    //printMatrix(matrixB, blockSize, blockSize);
-
+    
     OnMult(matrixA, matrixB, matrixRes, blockSize);
     OnMultLine(matrixA, matrixB, matrixRes, blockSize);
     //TODO: ADD OTHER ALGORITHMS
 
-    printMatrix(matrixRes, blockSize, blockSize);
 
     free(matrixA);
     free(matrixB);
