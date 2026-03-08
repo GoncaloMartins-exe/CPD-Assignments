@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <stdio.h>
 #include <iostream>
 #include <fstream>
@@ -163,11 +164,7 @@ void generateTests() {
     return;
 }
 
-
-
-int main(int argc, char *argv[]) {
-    srand(time(NULL));
-
+void menu() {
     int lin, col, blockSize;
     int op;
 
@@ -208,6 +205,119 @@ int main(int argc, char *argv[]) {
         }
 
     } while (op != 0);
+}
+
+void scriptedOnMult(int numberOfSamples, char *argv[]){
+    double *matrixA, *matrixB, *matrixRes;
+    int blockSize;
+
+    for(int i = 0; i<numberOfSamples; i++){
+        blockSize = atoi(argv[i+1]);
+
+        cout << "Block Size: " << blockSize << endl;
+
+        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
+        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
+        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
+        generateMatrixA(matrixA, blockSize, blockSize);
+        generateMatrixB(matrixB, blockSize, blockSize);
+
+        OnMult(matrixA, matrixB, matrixRes, blockSize);
+
+        free(matrixA);
+        free(matrixB);
+        free(matrixRes);
+    }
+}
+
+void scriptedOnMultLine(int numberOfSamples, char *argv[]){
+    double *matrixA, *matrixB, *matrixRes;
+    int blockSize;
+
+    for(int i = 0; i<numberOfSamples; i++){
+        blockSize = atoi(argv[i+1]);
+
+        cout << "Block Size: " << blockSize << endl;
+
+        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
+        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
+        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
+        generateMatrixA(matrixA, blockSize, blockSize);
+        generateMatrixB(matrixB, blockSize, blockSize);
+
+        OnMultLine(matrixA, matrixB, matrixRes, blockSize);
+
+        free(matrixA);
+        free(matrixB);
+        free(matrixRes);
+    }
+}
+
+// void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
+//     double *matrixA, *matrixB, *matrixRes;
+//     int blockSize;
+
+//     for(int i = 0; i<numberOfSamples; i++){
+//         blockSize = atoi(argv[i+1]);
+
+//         cout << "Block Size: " << blockSize << endl;
+
+//         matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
+//         matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
+//         matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
+//         generateMatrixA(matrixA, blockSize, blockSize);
+//         generateMatrixB(matrixB, blockSize, blockSize);
+
+//         OnMultBlock(matrixA, matrixB, matrixRes, blockSize);
+
+//         free(matrixA);
+//         free(matrixB);
+//         free(matrixRes);
+//     }
+// }
+
+void scripted(int argc, char *argv[]) {
+
+    if(argc == 2){
+        cout << "Incorrect usage of Scripted Mode: size1(lines=cols) <size2, size3, ...> mode(1[Normal], 2[By Line], 3[By Block], 4[All])" << endl;
+        return;
+    }
+
+    int numberOfSamples;
+    int mode;
+
+    mode = atoi(argv[argc-1]);
+    numberOfSamples = argc - 2;
+
+    if(mode > 4 || mode < 1){
+        cout << "Incorrect usage of Scripted Mode: Mode should be 1[Normal], 2[By Line], 3[By Block], 4[All]" << endl;
+        return;
+    }
+
+    switch (mode) {
+        case 1:
+            scriptedOnMult(numberOfSamples, argv);
+            break;
+        case 2:
+            scriptedOnMultLine(numberOfSamples, argv);
+            break;
+        case 3:
+            break;
+        case 4:
+            break;
+    }
+}
+
+int main(int argc, char *argv[]) {
+    srand(time(NULL));
+
+    if (argc > 1) {
+        scripted(argc, argv);
+    }
+    else {
+        menu();
+    }
+    
 
     return 0;
 }
