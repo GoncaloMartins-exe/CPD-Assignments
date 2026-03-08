@@ -111,9 +111,9 @@ void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int blockSi
 
 // Block matrix multiplication
 void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int n, int blockSize) {
-    SYSTEMTIME Time1, Time2;
+
+    clock_t Time1, Time2;
     char st[100];
-    double temp;
 
     Time1 = clock();
 
@@ -121,14 +121,13 @@ void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int n, int
         for(int jj = 0; jj < blockSize; jj += n){
             for(int kk = 0; kk < blockSize; kk += n){
 
-                for(int i = 0; i < n; i++){
-                    for(int k = 0; k < n; k++){
-                        for(int j = 0; j < n; j++){
-                            int row = ii + i;
-                            int col = jj + j;
-                            int a_col = kk + k;
+                for(int i = ii; i < min(ii + n, blockSize); i++){
+                    for(int k = kk; k < min(kk + n, blockSize); k++){
+                        for(int j = jj; j < min(jj + n, blockSize); j++){
 
-                            matrixRes[row*blockSize + col] += matrixA[row*blockSize + a_col] * matrixB[a_col*blockSize + col];
+                            matrixRes[i*blockSize + j] +=
+                                matrixA[i*blockSize + k] *
+                                matrixB[k*blockSize + j];
                         }
                     }
                 }
@@ -138,12 +137,11 @@ void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int n, int
     }
 
     Time2 = clock();
+
     snprintf(st, sizeof(st), "Time: %3.3f seconds\n",
          (double)(Time2 - Time1) / CLOCKS_PER_SEC);
     cout << st;
 
-
-    //TODO: FINISH AND ALTER FORMAT TO MATCH REST
     printMatrix(matrixRes, blockSize, blockSize);
     resetMatrix(matrixRes, blockSize, blockSize);
 
@@ -266,28 +264,28 @@ void scriptedOnMultLine(int numberOfSamples, char *argv[]){
     }
 }
 
-// void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
-//     double *matrixA, *matrixB, *matrixRes;
-//     int blockSize;
+void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
+    double *matrixA, *matrixB, *matrixRes;
+    int blockSize;
 
-//     for(int i = 0; i<numberOfSamples; i++){
-//         blockSize = atoi(argv[i+1]);
+    for(int i = 0; i<numberOfSamples; i++){
+        blockSize = atoi(argv[i+1]);
 
-//         cout << "Block Size: " << blockSize << endl;
+        cout << "Block Size: " << blockSize << endl;
 
-//         matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
-//         matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-//         matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
-//         generateMatrixA(matrixA, blockSize, blockSize);
-//         generateMatrixB(matrixB, blockSize, blockSize);
+        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
+        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
+        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
+        generateMatrixA(matrixA, blockSize, blockSize);
+        generateMatrixB(matrixB, blockSize, blockSize);
 
-//         OnMultBlock(matrixA, matrixB, matrixRes, blockSize);
+        OnMultBlock(matrixA, matrixB, matrixRes, 4, blockSize);
 
-//         free(matrixA);
-//         free(matrixB);
-//         free(matrixRes);
-//     }
-// }
+        free(matrixA);
+        free(matrixB);
+        free(matrixRes);
+    }
+}
 
 void scripted(int argc, char *argv[]) {
 
@@ -315,6 +313,7 @@ void scripted(int argc, char *argv[]) {
             scriptedOnMultLine(numberOfSamples, argv);
             break;
         case 3:
+            scriptedOnMultBlock(numberOfSamples, argv);
             break;
         case 4:
             break;
