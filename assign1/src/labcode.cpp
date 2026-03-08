@@ -92,7 +92,7 @@ void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int blockSi
     for(int i = 0; i < blockSize; i++) {
         for(int k = 0; k < blockSize; k++) {
             for(int j = 0; j < blockSize; j++) {    
-                matrixRes[i*blockSize + j] += matrixA[i*blockSize + k] * matrixB[k*blockSize + j]; //TODO: CONSERTAR CODIGO PARA ADMITIR MATRIXRES != 0.0
+                matrixRes[i*blockSize + j] += matrixA[i*blockSize + k] * matrixB[k*blockSize + j];
             }
         }
     }
@@ -110,17 +110,29 @@ void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int blockSi
 
 
 // Block matrix multiplication
-void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int blockSize) {
+void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int n, int blockSize) {
     SYSTEMTIME Time1, Time2;
     char st[100];
     double temp;
 
     Time1 = clock();
 
-    for(int i = 0; i < blockSize; i += blockSize){
-        for(int k = 0; k < blockSize; k += blockSize){
-            for(int j = 0; j < blockSize; j += blockSize){
-                // next step
+    for(int ii = 0; ii < blockSize; ii += n){
+        for(int jj = 0; jj < blockSize; jj += n){
+            for(int kk = 0; kk < blockSize; kk += n){
+
+                for(int i = 0; i < n; i++){
+                    for(int k = 0; k < n; k++){
+                        for(int j = 0; j < n; j++){
+                            int row = ii + i;
+                            int col = jj + j;
+                            int a_col = kk + k;
+
+                            matrixRes[row*blockSize + col] += matrixA[row*blockSize + a_col] * matrixB[a_col*blockSize + col];
+                        }
+                    }
+                }
+
             }
         }
     }
@@ -154,6 +166,7 @@ void generateTests() {
     
     OnMult(matrixA, matrixB, matrixRes, blockSize);
     OnMultLine(matrixA, matrixB, matrixRes, blockSize);
+    OnMultBlock(matrixA, matrixB, matrixRes, 4, blockSize);
     //TODO: ADD OTHER ALGORITHMS
 
 
