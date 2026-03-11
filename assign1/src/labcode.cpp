@@ -279,6 +279,12 @@ void scriptedOnMultLine(int numberOfSamples, char *argv[]){
 void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
     double *matrixA, *matrixB, *matrixRes;
     int blockSize;
+    int n = atoi(argv[numberOfSamples + 1]);
+
+    if(n <= 0) {
+        cout << "Incorrect usage of scripted mode: Block Size for Block Multiplication invalid (Block_Size > 0)";
+        return;
+    }
 
     for(int i = 0; i<numberOfSamples; i++){
         blockSize = atoi(argv[i+1]);
@@ -289,7 +295,7 @@ void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
         generateMatrixA(matrixA, blockSize, blockSize);
         generateMatrixB(matrixB, blockSize, blockSize);
 
-        OnMultBlock(matrixA, matrixB, matrixRes, 128, blockSize);
+        OnMultBlock(matrixA, matrixB, matrixRes, n, blockSize);
 
         free(matrixA);
         free(matrixB);
@@ -300,6 +306,12 @@ void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
 void scriptedAll(int numberOfSamples, char *argv[]){
     double *matrixA, *matrixB, *matrixRes;
     int blockSize;
+    int n = atoi(argv[numberOfSamples + 1]);
+
+    if(n <= 0) {
+        cout << "Incorrect usage of scripted mode: Block Size for Block Multiplication invalid (Block_Size > 0)";
+        return;
+    }
 
     for(int i = 0; i<numberOfSamples; i++){
         blockSize = atoi(argv[i+1]);
@@ -312,7 +324,7 @@ void scriptedAll(int numberOfSamples, char *argv[]){
 
         OnMult(matrixA, matrixB, matrixRes, blockSize);
         OnMultLine(matrixA, matrixB, matrixRes, blockSize);
-        OnMultBlock(matrixA, matrixB, matrixRes, 4, blockSize);
+        OnMultBlock(matrixA, matrixB, matrixRes, n, blockSize);
 
         free(matrixA);
         free(matrixB);
@@ -323,7 +335,7 @@ void scriptedAll(int numberOfSamples, char *argv[]){
 void scripted(int argc, char *argv[]) {
 
     if(argc == 2){
-        cout << "Incorrect usage of Scripted Mode: size1(lines=cols) <size2, size3, ...> mode(1[Normal], 2[By Line], 3[By Block], 4[All])" << endl;
+        cout << "Incorrect usage of Scripted Mode: size1(lines=cols) <size2, size3, ...> mode(1[Normal], 2[By Line], [blockSize] 3[By Block], [blockSize] 4[All])" << endl;
         return;
     }
 
@@ -331,7 +343,6 @@ void scripted(int argc, char *argv[]) {
     int mode;
 
     mode = atoi(argv[argc-1]);
-    numberOfSamples = argc - 2;
 
     if(mode > 4 || mode < 1){
         cout << "Incorrect usage of Scripted Mode: Mode should be 1[Normal], 2[By Line], 3[By Block], 4[All]" << endl;
@@ -340,15 +351,19 @@ void scripted(int argc, char *argv[]) {
 
     switch (mode) {
         case 1:
+            numberOfSamples = argc - 2;
             scriptedOnMult(numberOfSamples, argv);
             break;
         case 2:
+            numberOfSamples = argc - 2;
             scriptedOnMultLine(numberOfSamples, argv);
             break;
         case 3:
+            numberOfSamples = argc - 3;
             scriptedOnMultBlock(numberOfSamples, argv);
             break;
         case 4:
+            numberOfSamples = argc - 3;
             scriptedAll(numberOfSamples, argv);
             break;
     }
