@@ -1,0 +1,9 @@
+WARNING: perf not found for kernel 6.14.0-1016
+
+  You may need to install the following packages for this specific kernel:
+    linux-tools-6.14.0-1016-oem
+    linux-cloud-tools-6.14.0-1016-oem
+
+  You may also want to install one of the following packages to keep up to date:
+    linux-tools-oem
+    linux-cloud-tools-oem

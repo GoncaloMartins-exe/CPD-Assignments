@@ -1,384 +1,263 @@
-#include <cstddef>
-#include <stdio.h>
-#include <iostream>
-#include <fstream>
-#include <time.h>
+#include <algorithm>
 #include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <iostream>
 #include <string>
+#include <vector>
 
 using namespace std;
 
 #define SYSTEMTIME clock_t
 
 void generateMatrixA(double *matrix, int rows, int cols) {
-    for (int i = 0; i<rows; i++){
-        for (int j = 0; j<cols; j++){
-            matrix[i*cols + j] = 1.0;
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            matrix[i * cols + j] = 1.0;
         }
     }
-
-    return;
 }
 
 void generateMatrixB(double *matrix, int rows, int cols) {
-    for (int i = 0; i<rows; i++){
-        for (int j = 0; j<cols; j++){
-            matrix[i*cols + j] = (double)(i + 1);
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            matrix[i * cols + j] = (double)(i + 1);
         }
     }
-
-    return;
 }
 
 void resetMatrix(double *matrix, int rows, int cols) {
-    for(int i = 0; i<rows; i++){
-        for(int j = 0; j<cols; j++){
-            matrix[i*cols + j] = 0.0;
+    for (int i = 0; i < rows; i++) {
+        for (int j = 0; j < cols; j++) {
+            matrix[i * cols + j] = 0.0;
         }
     }
 }
 
 void printMatrix(double* matrix, int rows, int cols) {
-    for (int i = 0; i<1; i++){
-        for (int j = 0; j<min(10, cols); j++){
-            cout << matrix[i*cols + j] << " ";
+    for (int i = 0; i < 1; i++) {
+        for (int j = 0; j < min(10, cols); j++) {
+            cout << matrix[i * cols + j] << " ";
         }
-
         cout << endl << endl;
     }
 }
 
-void OnMult(double* matrixA, double* matrixB, double* matrixRes, int blockSize) {
+void appendLog(const string& text) {
+    ofstream outputFile("output.txt", ios::app);
+    outputFile << text << endl;
+}
+
+void OnMult(double* matrixA, double* matrixB, double* matrixRes, int matrixSize) {
     SYSTEMTIME Time1, Time2;
-    
-    char st[100];
+    char st[128];
     double temp;
 
     Time1 = clock();
 
-    for(int i = 0; i < blockSize; i++) {
-        for(int j = 0; j < blockSize; j++) {
-
+    for (int i = 0; i < matrixSize; i++) {
+        for (int j = 0; j < matrixSize; j++) {
             temp = 0.0;
-            for(int k = 0; k < blockSize; k++) {    
-                temp += matrixA[i*blockSize + k] * matrixB[k*blockSize + j];
+            for (int k = 0; k < matrixSize; k++) {
+                temp += matrixA[i * matrixSize + k] * matrixB[k * matrixSize + j];
             }
-            matrixRes[i*blockSize + j] = temp;
+            matrixRes[i * matrixSize + j] = temp;
         }
     }
 
     Time2 = clock();
 
-    snprintf(st, sizeof(st), "OnMult /// Matrix Size: %d\nTime: %3.3f seconds\n\n",
-         blockSize, (double)(Time2 - Time1) / CLOCKS_PER_SEC);
-    cout << st;
+    snprintf(st, sizeof(st),
+             "OnMult /// Matrix Size: %d\nTime: %.6f seconds\n",
+             matrixSize, (double)(Time2 - Time1) / CLOCKS_PER_SEC);
 
-    ofstream outputFile;
-    outputFile.open("output.txt", ios::app);
-    outputFile << st << endl;
-    outputFile.close();
-
-    printMatrix(matrixRes, blockSize, blockSize);
-    resetMatrix(matrixRes, blockSize, blockSize);
-    
-    return;
+    cout << st << endl;
+    appendLog(st);
+    printMatrix(matrixRes, matrixSize, matrixSize);
+    resetMatrix(matrixRes, matrixSize, matrixSize);
 }
 
-
-// Line-by-line matrix multiplication
-void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int blockSize)
-{
+void OnMultLine(double* matrixA, double* matrixB, double* matrixRes, int matrixSize) {
     SYSTEMTIME Time1, Time2;
-    char st[100];
-    double temp;
+    char st[128];
 
     Time1 = clock();
 
-    for(int i = 0; i < blockSize; i++) {
-        for(int k = 0; k < blockSize; k++) {
-            for(int j = 0; j < blockSize; j++) {    
-                matrixRes[i*blockSize + j] += matrixA[i*blockSize + k] * matrixB[k*blockSize + j];
+    for (int i = 0; i < matrixSize; i++) {
+        for (int k = 0; k < matrixSize; k++) {
+            for (int j = 0; j < matrixSize; j++) {
+                matrixRes[i * matrixSize + j] += matrixA[i * matrixSize + k] * matrixB[k * matrixSize + j];
             }
         }
     }
 
     Time2 = clock();
-    
-    snprintf(st, sizeof(st), "OnMultLine /// Matrix Size: %d\nTime: %3.3f seconds\n\n",
-         blockSize, (double)(Time2 - Time1) / CLOCKS_PER_SEC);
-    cout << st;
 
-    ofstream outputFile;
-    outputFile.open("output.txt", ios::app);
-    outputFile << st << endl;
-    outputFile.close();
+    snprintf(st, sizeof(st),
+             "OnMultLine /// Matrix Size: %d\nTime: %.6f seconds\n",
+             matrixSize, (double)(Time2 - Time1) / CLOCKS_PER_SEC);
 
-    printMatrix(matrixRes, blockSize, blockSize);
-    resetMatrix(matrixRes, blockSize, blockSize);
-
-    return;
+    cout << st << endl;
+    appendLog(st);
+    printMatrix(matrixRes, matrixSize, matrixSize);
+    resetMatrix(matrixRes, matrixSize, matrixSize);
 }
 
-
-// Block matrix multiplication
-void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int n, int blockSize) {
-
+void OnMultBlock(double* matrixA, double* matrixB, double* matrixRes, int blockSize, int matrixSize) {
     clock_t Time1, Time2;
-    char st[100];
+    char st[160];
 
     Time1 = clock();
 
-    for(int ii = 0; ii < blockSize; ii += n){
-        for(int jj = 0; jj < blockSize; jj += n){
-            for(int kk = 0; kk < blockSize; kk += n){
-
-                for(int i = ii; i < min(ii + n, blockSize); i++){
-                    for(int k = kk; k < min(kk + n, blockSize); k++){
-                        for(int j = jj; j < min(jj + n, blockSize); j++){
-
-                            matrixRes[i*blockSize + j] +=
-                                matrixA[i*blockSize + k] *
-                                matrixB[k*blockSize + j];
+    for (int ii = 0; ii < matrixSize; ii += blockSize) {
+        for (int jj = 0; jj < matrixSize; jj += blockSize) {
+            for (int kk = 0; kk < matrixSize; kk += blockSize) {
+                for (int i = ii; i < min(ii + blockSize, matrixSize); i++) {
+                    for (int k = kk; k < min(kk + blockSize, matrixSize); k++) {
+                        for (int j = jj; j < min(jj + blockSize, matrixSize); j++) {
+                            matrixRes[i * matrixSize + j] +=
+                                matrixA[i * matrixSize + k] * matrixB[k * matrixSize + j];
                         }
                     }
                 }
-
             }
         }
     }
 
     Time2 = clock();
 
-    snprintf(st, sizeof(st), "OnMultBlock /// Matrix Size: %d /// Block Size: %d\nTime: %3.3f seconds\n\n",
-         blockSize, n, (double)(Time2 - Time1) / CLOCKS_PER_SEC);
-    cout << st;
+    snprintf(st, sizeof(st),
+             "OnMultBlock /// Matrix Size: %d /// Block Size: %d\nTime: %.6f seconds\n",
+             matrixSize, blockSize, (double)(Time2 - Time1) / CLOCKS_PER_SEC);
 
-    ofstream outputFile;
-    outputFile.open("output.txt", ios::app);
-    outputFile << st << endl;
-    outputFile.close();
-
-    printMatrix(matrixRes, blockSize, blockSize);
-    resetMatrix(matrixRes, blockSize, blockSize);
-
-    return;
+    cout << st << endl;
+    appendLog(st);
+    printMatrix(matrixRes, matrixSize, matrixSize);
+    resetMatrix(matrixRes, matrixSize, matrixSize);
 }
 
-void generateTests() {
-    int blockSize;
+struct Matrices {
+    double* A;
+    double* B;
+    double* C;
+};
 
-    cout << "Matrix Size? ";
-    cin >> blockSize;
+Matrices allocateMatrices(int matrixSize) {
+    Matrices m{};
+    m.A = (double*)malloc((matrixSize * matrixSize) * sizeof(double));
+    m.B = (double*)malloc((matrixSize * matrixSize) * sizeof(double));
+    m.C = (double*)calloc(matrixSize * matrixSize, sizeof(double));
 
-    double *matrixA, *matrixB, *matrixRes;
-    matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
-    matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-    matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
-    generateMatrixA(matrixA, blockSize, blockSize);
-    generateMatrixB(matrixB, blockSize, blockSize);
+    if (!m.A || !m.B || !m.C) {
+        cerr << "Memory allocation failed for matrix size " << matrixSize << endl;
+        free(m.A);
+        free(m.B);
+        free(m.C);
+        exit(1);
+    }
 
-    
-    OnMult(matrixA, matrixB, matrixRes, blockSize);
-    OnMultLine(matrixA, matrixB, matrixRes, blockSize);
-    OnMultBlock(matrixA, matrixB, matrixRes, 4, blockSize);
-    //TODO: ADD OTHER ALGORITHMS
-
-
-    free(matrixA);
-    free(matrixB);
-    free(matrixRes);
-
-    return;
+    generateMatrixA(m.A, matrixSize, matrixSize);
+    generateMatrixB(m.B, matrixSize, matrixSize);
+    return m;
 }
 
-void menu() {
-    int lin, col, blockSize;
-    int op;
+void freeMatrices(Matrices& m) {
+    free(m.A);
+    free(m.B);
+    free(m.C);
+    m.A = nullptr;
+    m.B = nullptr;
+    m.C = nullptr;
+}
 
-    do {
-        cout << "1. Multiplication" << endl;
-        cout << "2. Line Multiplication" << endl;
-        cout << "3. Block Multiplication" << endl;
-        cout << "4. Run tests" << endl;
-        cout << "0. Exit" << endl;
-        cout << "Selection?: ";
-        cin >> op;
+void runNormal(int matrixSize) {
+    Matrices m = allocateMatrices(matrixSize);
+    OnMult(m.A, m.B, m.C, matrixSize);
+    freeMatrices(m);
+}
 
-        if (op == 0)
-            break;
+void runLine(int matrixSize) {
+    Matrices m = allocateMatrices(matrixSize);
+    OnMultLine(m.A, m.B, m.C, matrixSize);
+    freeMatrices(m);
+}
 
-        else if(op == 4){
-            generateTests();
+void runBlock(int matrixSize, int blockSize) {
+    if (blockSize <= 0) {
+        cerr << "Invalid block size: " << blockSize << endl;
+        exit(1);
+    }
+
+    Matrices m = allocateMatrices(matrixSize);
+    OnMultBlock(m.A, m.B, m.C, blockSize, matrixSize);
+    freeMatrices(m);
+}
+
+vector<int> parseSizes(int start, int argc, char* argv[]) {
+    vector<int> sizes;
+    for (int i = start; i < argc; i++) {
+        int value = atoi(argv[i]);
+        if (value <= 0) {
+            cerr << "Invalid matrix size: " << argv[i] << endl;
+            exit(1);
         }
-
-        else{
-            cout << "Dimensions: lins=cols ? ";
-            cin >> lin;
-            col = lin;
-        }
-
-        switch (op) {
-            case 1:
-                //OnMult(lin, col);
-                break;
-            case 2:
-                //OnMultLine(lin, col);
-                break;
-            case 3:
-                cout << "Matrix Size? ";
-                cin >> blockSize;
-                //OnMultBlock(lin, col, blockSize);
-                break;
-        }
-
-    } while (op != 0);
+        sizes.push_back(value);
+    }
+    return sizes;
 }
 
-void scriptedOnMult(int numberOfSamples, char *argv[]){
-    double *matrixA, *matrixB, *matrixRes;
-    int blockSize;
-
-    for(int i = 0; i<numberOfSamples; i++){
-        blockSize = atoi(argv[i+1]);
-
-        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
-        generateMatrixA(matrixA, blockSize, blockSize);
-        generateMatrixB(matrixB, blockSize, blockSize);
-
-        OnMult(matrixA, matrixB, matrixRes, blockSize);
-
-        free(matrixA);
-        free(matrixB);
-        free(matrixRes);
-    }
+void printUsage(const char* program) {
+    cerr << "Usage:\n";
+    cerr << "  " << program << " normal <size1> <size2> ...\n";
+    cerr << "  " << program << " line   <size1> <size2> ...\n";
+    cerr << "  " << program << " block  <blockSize> <size1> <size2> ...\n";
 }
 
-void scriptedOnMultLine(int numberOfSamples, char *argv[]){
-    double *matrixA, *matrixB, *matrixRes;
-    int blockSize;
-
-    for(int i = 0; i<numberOfSamples; i++){
-        blockSize = atoi(argv[i+1]);
-
-        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
-        generateMatrixA(matrixA, blockSize, blockSize);
-        generateMatrixB(matrixB, blockSize, blockSize);
-
-        OnMultLine(matrixA, matrixB, matrixRes, blockSize);
-
-        free(matrixA);
-        free(matrixB);
-        free(matrixRes);
-    }
-}
-
-void scriptedOnMultBlock(int numberOfSamples, char *argv[]){
-    double *matrixA, *matrixB, *matrixRes;
-    int blockSize;
-    int n = atoi(argv[numberOfSamples + 1]);
-
-    if(n <= 0) {
-        cout << "Incorrect usage of scripted mode: Block Size for Block Multiplication invalid (Block_Size > 0)";
-        return;
-    }
-
-    for(int i = 0; i<numberOfSamples; i++){
-        blockSize = atoi(argv[i+1]);
-
-        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
-        generateMatrixA(matrixA, blockSize, blockSize);
-        generateMatrixB(matrixB, blockSize, blockSize);
-
-        OnMultBlock(matrixA, matrixB, matrixRes, n, blockSize);
-
-        free(matrixA);
-        free(matrixB);
-        free(matrixRes);
-    }
-}
-
-void scriptedAll(int numberOfSamples, char *argv[]){
-    double *matrixA, *matrixB, *matrixRes;
-    int blockSize;
-    int n = atoi(argv[numberOfSamples + 1]);
-
-    if(n <= 0) {
-        cout << "Incorrect usage of scripted mode: Block Size for Block Multiplication invalid (Block_Size > 0)";
-        return;
-    }
-
-    for(int i = 0; i<numberOfSamples; i++){
-        blockSize = atoi(argv[i+1]);
-
-        matrixA = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixB = (double *)malloc((blockSize * blockSize) * sizeof(double));
-        matrixRes = (double *)calloc(blockSize * blockSize, sizeof(double));
-        generateMatrixA(matrixA, blockSize, blockSize);
-        generateMatrixB(matrixB, blockSize, blockSize);
-
-        OnMult(matrixA, matrixB, matrixRes, blockSize);
-        OnMultLine(matrixA, matrixB, matrixRes, blockSize);
-        OnMultBlock(matrixA, matrixB, matrixRes, n, blockSize);
-
-        free(matrixA);
-        free(matrixB);
-        free(matrixRes);
-    }
-}
-
-void scripted(int argc, char *argv[]) {
-
-    if(argc == 2){
-        cout << "Incorrect usage of Scripted Mode: size1(lines=cols) <size2, size3, ...> mode(1[Normal], 2[By Line], [blockSize] 3[By Block], [blockSize] 4[All])" << endl;
-        return;
-    }
-
-    int numberOfSamples;
-    int mode;
-
-    mode = atoi(argv[argc-1]);
-
-    if(mode > 4 || mode < 1){
-        cout << "Incorrect usage of Scripted Mode: Mode should be 1[Normal], 2[By Line], 3[By Block], 4[All]" << endl;
-        return;
-    }
-
-    switch (mode) {
-        case 1:
-            numberOfSamples = argc - 2;
-            scriptedOnMult(numberOfSamples, argv);
-            break;
-        case 2:
-            numberOfSamples = argc - 2;
-            scriptedOnMultLine(numberOfSamples, argv);
-            break;
-        case 3:
-            numberOfSamples = argc - 3;
-            scriptedOnMultBlock(numberOfSamples, argv);
-            break;
-        case 4:
-            numberOfSamples = argc - 3;
-            scriptedAll(numberOfSamples, argv);
-            break;
-    }
-}
-
-int main(int argc, char *argv[]) {
+int main(int argc, char* argv[]) {
     srand(time(NULL));
 
-    if (argc > 1) {
-        scripted(argc, argv);
+    if (argc < 3) {
+        printUsage(argv[0]);
+        return 1;
     }
-    else {
-        menu();
-    }
-    
 
-    return 0;
+    string cmd = argv[1];
+
+    if (cmd == "normal") {
+        vector<int> sizes = parseSizes(2, argc, argv);
+        for (int size : sizes) {
+            runNormal(size);
+        }
+        return 0;
+    }
+
+    if (cmd == "line") {
+        vector<int> sizes = parseSizes(2, argc, argv);
+        for (int size : sizes) {
+            runLine(size);
+        }
+        return 0;
+    }
+
+    if (cmd == "block") {
+        if (argc < 4) {
+            printUsage(argv[0]);
+            return 1;
+        }
+
+        int blockSize = atoi(argv[2]);
+        if (blockSize <= 0) {
+            cerr << "Invalid block size: " << argv[2] << endl;
+            return 1;
+        }
+
+        vector<int> sizes = parseSizes(3, argc, argv);
+        for (int size : sizes) {
+            runBlock(size, blockSize);
+        }
+        return 0;
+    }
+
+    printUsage(argv[0]);
+    return 1;
 }
