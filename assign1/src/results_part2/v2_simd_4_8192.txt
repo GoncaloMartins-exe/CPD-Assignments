@@ -1,0 +1,6 @@
+OnMultLineParallelSimd /// Matrix Size: 8192 /// Threads: 4
+Time: 49.318891 seconds
+GFLOPS: 22.293924
+
+3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 
+
