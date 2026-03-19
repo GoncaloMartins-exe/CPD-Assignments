@@ -1,124 +1,116 @@
 OnMultParallel /// Matrix Size: 1024 /// Threads: 4
-Time: 2.136914 seconds
-GFLOPS: 1.004946
+Time: 0.995496 seconds
+GFLOPS: 2.157199
 
 OnMultParallel /// Matrix Size: 1536 /// Threads: 4
-Time: 5.689848 seconds
-GFLOPS: 1.273805
+Time: 5.516085 seconds
+GFLOPS: 1.313931
 
 OnMultParallel /// Matrix Size: 2048 /// Threads: 4
-Time: 14.273625 seconds
-GFLOPS: 1.203609
+Time: 13.965557 seconds
+GFLOPS: 1.230160
 
 OnMultParallel /// Matrix Size: 2560 /// Threads: 4
-Time: 28.016028 seconds
-GFLOPS: 1.197687
+Time: 28.017714 seconds
+GFLOPS: 1.197615
 
 OnMultParallel /// Matrix Size: 3072 /// Threads: 4
-Time: 49.015486 seconds
-GFLOPS: 1.182933
+Time: 48.409092 seconds
+GFLOPS: 1.197751
 
-OnMultParallelCollapse /// Matrix Size: 1024 /// Threads: 4
-Time: 1.675322 seconds
-GFLOPS: 1.281834
+OnMultParallel2 /// Matrix Size: 1024 /// Threads: 4
+Time: 0.769738 seconds
+GFLOPS: 2.789889
 
-OnMultParallelCollapse /// Matrix Size: 1536 /// Threads: 4
-Time: 6.328711 seconds
-GFLOPS: 1.145219
+OnMultParallel2 /// Matrix Size: 1536 /// Threads: 4
+Time: 3.393431 seconds
+GFLOPS: 2.135820
 
-OnMultParallelCollapse /// Matrix Size: 2048 /// Threads: 4
-Time: 14.355089 seconds
-GFLOPS: 1.196779
+OnMultParallel2 /// Matrix Size: 2048 /// Threads: 4
+Time: 11.506427 seconds
+GFLOPS: 1.493067
 
-OnMultParallelCollapse /// Matrix Size: 2560 /// Threads: 4
-Time: 28.095989 seconds
-GFLOPS: 1.194278
+OnMultParallel2 /// Matrix Size: 2560 /// Threads: 4
+Time: 22.372775 seconds
+GFLOPS: 1.499789
 
-OnMultParallelCollapse /// Matrix Size: 3072 /// Threads: 4
-Time: 49.237729 seconds
-GFLOPS: 1.177594
+OnMultParallel2 /// Matrix Size: 3072 /// Threads: 4
+Time: 34.473170 seconds
+GFLOPS: 1.681947
 
 OnMultLineParallel /// Matrix Size: 1024 /// Threads: 4
-Time: 0.145942 seconds
-GFLOPS: 14.714636
+Time: 0.110473 seconds
+GFLOPS: 19.438925
 
 OnMultLineParallel /// Matrix Size: 1536 /// Threads: 4
-Time: 0.345236 seconds
-GFLOPS: 20.993651
+Time: 0.402302 seconds
+GFLOPS: 18.015726
 
 OnMultLineParallel /// Matrix Size: 2048 /// Threads: 4
-Time: 0.875603 seconds
-GFLOPS: 19.620619
+Time: 1.076509 seconds
+GFLOPS: 15.958869
 
 OnMultLineParallel /// Matrix Size: 2560 /// Threads: 4
-Time: 1.829183 seconds
-GFLOPS: 18.343947
+Time: 2.324182 seconds
+GFLOPS: 14.437095
 
 OnMultLineParallel /// Matrix Size: 3072 /// Threads: 4
-Time: 3.221368 seconds
-GFLOPS: 17.999201
-
-OnMultLineParallelSimd /// Matrix Size: 1024 /// Threads: 4
-Time: 0.057119 seconds
-GFLOPS: 37.596625
-
-OnMultLineParallelSimd /// Matrix Size: 1536 /// Threads: 4
-Time: 0.195304 seconds
-GFLOPS: 37.110078
-
-OnMultLineParallelSimd /// Matrix Size: 2048 /// Threads: 4
-Time: 0.571495 seconds
-GFLOPS: 30.061301
-
-OnMultLineParallelSimd /// Matrix Size: 2560 /// Threads: 4
-Time: 1.143090 seconds
-GFLOPS: 29.354134
-
-OnMultLineParallelSimd /// Matrix Size: 3072 /// Threads: 4
-Time: 2.086138 seconds
-GFLOPS: 27.793967
+Time: 4.201771 seconds
+GFLOPS: 13.799435
 
 OnMultLineParallel /// Matrix Size: 8192 /// Threads: 4
-Time: 73.119309 seconds
-GFLOPS: 15.037227
+Time: 100.548638 seconds
+GFLOPS: 10.935122
 
 OnMultLineParallelSimd /// Matrix Size: 8192 /// Threads: 4
-Time: 49.318891 seconds
-GFLOPS: 22.293924
+Time: 73.203671 seconds
+GFLOPS: 15.019897
 
-OnMultLineParallelCollapseAtomic /// Matrix Size: 8192 /// Threads: 4
-Time: 90.105676 seconds
-GFLOPS: 12.202468
+OnMultLineParallelCollapseTiled /// Matrix Size: 8192 /// Threads: 4
+Time: 64.861823 seconds
+GFLOPS: 16.951599
 
 OnMultLineParallel /// Matrix Size: 8192 /// Threads: 8
-Time: 88.044924 seconds
-GFLOPS: 12.488075
+Time: 59.458123 seconds
+GFLOPS: 18.492202
 
 OnMultLineParallelSimd /// Matrix Size: 8192 /// Threads: 8
-Time: 63.284991 seconds
-GFLOPS: 17.373971
+Time: 50.018492 seconds
+GFLOPS: 21.982103
 
-OnMultLineParallelCollapseAtomic /// Matrix Size: 8192 /// Threads: 8
-Time: 83.900488 seconds
-GFLOPS: 13.104949
+OnMultLineParallelCollapseTiled /// Matrix Size: 8192 /// Threads: 8
+Time: 31.580479 seconds
+GFLOPS: 34.816179
 
 OnMultLineParallel /// Matrix Size: 8192 /// Threads: 12
-Time: 90.588728 seconds
-GFLOPS: 12.137400
+Time: 68.208530 seconds
+GFLOPS: 16.119855
 
 OnMultLineParallelSimd /// Matrix Size: 8192 /// Threads: 12
-Time: 70.850252 seconds
-GFLOPS: 15.518810
+Time: 55.170935 seconds
+GFLOPS: 19.929182
 
-OnMultLineParallelCollapseAtomic /// Matrix Size: 8192 /// Threads: 12
-Time: 93.280944 seconds
-GFLOPS: 11.787098
+OnMultLineParallelCollapseTiled /// Matrix Size: 8192 /// Threads: 12
+Time: 39.664247 seconds
+GFLOPS: 27.720472
 
 OnMultLineParallel /// Matrix Size: 8192 /// Threads: 16
-Time: 84.577610 seconds
-GFLOPS: 13.000032
+Time: 64.651661 seconds
+GFLOPS: 17.006703
 
 OnMultLineParallelSimd /// Matrix Size: 8192 /// Threads: 16
-Time: 51.882190 seconds
-GFLOPS: 21.192467
+Time: 47.923548 seconds
+GFLOPS: 22.943035
+
+OnMultLineParallelCollapseTiled /// Matrix Size: 8192 /// Threads: 16
+Time: 33.600614 seconds
+GFLOPS: 32.722962
+
+OnMultLineParallel /// Matrix Size: 8192 /// Threads: 20
+Time: 92.366227 seconds
+GFLOPS: 11.903827
+
+OnMultLineParallelSimd /// Matrix Size: 8192 /// Threads: 20
+Time: 109.314957 seconds
+GFLOPS: 10.058199
 

@@ -74,26 +74,6 @@ void logResult(const string &name, int matrixSize, double seconds, int threadsUs
 // -------------------- VERSION 1 --------------------
 // i-j-k
 
-void OnMult(double *matrixA, double *matrixB, double *matrixRes, int matrixSize) {
-    double start = omp_get_wtime();
-
-    for (int i = 0; i < matrixSize; i++) {
-        for (int j = 0; j < matrixSize; j++) {
-            double temp = 0.0;
-            for (int k = 0; k < matrixSize; k++) {
-                temp += matrixA[i * matrixSize + k] * matrixB[k * matrixSize + j];
-            }
-            matrixRes[i * matrixSize + j] = temp;
-        }
-    }
-
-    double end = omp_get_wtime();
-
-    logResult("OnMult", matrixSize, end - start, 1);
-    printMatrix(matrixRes, matrixSize, matrixSize);
-    resetMatrix(matrixRes, matrixSize, matrixSize);
-}
-
 void OnMultParallel(double *matrixA, double *matrixB, double *matrixRes, int matrixSize, int numThreads) {
     int threadsUsed = getActualThreads(numThreads);
 
@@ -101,9 +81,9 @@ void OnMultParallel(double *matrixA, double *matrixB, double *matrixRes, int mat
     double temp;
     double start = omp_get_wtime();
 
-    #pragma omp parallel for default(none) \
+    #pragma omp parallel for num_threads(threadsUsed) default(none) \
         shared(matrixA, matrixB, matrixRes, matrixSize) \
-        private(i, j, k, temp) \
+        private(temp, i, j, k) \
         schedule(static)
     for (i = 0; i < matrixSize; i++) {
         for (j = 0; j < matrixSize; j++) {
@@ -122,20 +102,20 @@ void OnMultParallel(double *matrixA, double *matrixB, double *matrixRes, int mat
     resetMatrix(matrixRes, matrixSize, matrixSize);
 }
 
-void OnMultParallelCollapse(double *matrixA, double *matrixB, double *matrixRes, int matrixSize, int numThreads) {
+void OnMultParallel2(double *matrixA, double *matrixB, double *matrixRes, int matrixSize, int numThreads) {
     int threadsUsed = getActualThreads(numThreads);
 
     int i, j, k;
     double temp;
     double start = omp_get_wtime();
 
-    #pragma omp parallel for collapse(2) default(none) \
-        shared(matrixA, matrixB, matrixRes, matrixSize) \
-        private(i, j, k, temp) \
-        schedule(static)
+    #pragma omp parallel num_threads(threadsUsed) default(none) \
+        private(i,j,k,temp) \
+        shared(matrixA, matrixB, matrixRes, matrixSize)
     for (i = 0; i < matrixSize; i++) {
         for (j = 0; j < matrixSize; j++) {
             temp = 0.0;
+            #pragma omp for
             for (k = 0; k < matrixSize; k++) {
                 temp += matrixA[i * matrixSize + k] * matrixB[k * matrixSize + j];
             }
@@ -145,32 +125,12 @@ void OnMultParallelCollapse(double *matrixA, double *matrixB, double *matrixRes,
 
     double end = omp_get_wtime();
 
-    logResult("OnMultParallelCollapse", matrixSize, end - start, threadsUsed);
+    logResult("OnMultParallel2", matrixSize, end - start, threadsUsed);
     printMatrix(matrixRes, matrixSize, matrixSize);
     resetMatrix(matrixRes, matrixSize, matrixSize);
 }
 
 // -------------------- VERSION 2 --------------------
-// i-k-j
-
-void OnMultLine(double *matrixA, double *matrixB, double *matrixRes, int matrixSize) {
-    double start = omp_get_wtime();
-
-    for (int i = 0; i < matrixSize; i++) {
-        for (int k = 0; k < matrixSize; k++) {
-            double a_ik = matrixA[i * matrixSize + k];
-            for (int j = 0; j < matrixSize; j++) {
-                matrixRes[i * matrixSize + j] += a_ik * matrixB[k * matrixSize + j];
-            }
-        }
-    }
-
-    double end = omp_get_wtime();
-
-    logResult("OnMultLine", matrixSize, end - start, 1);
-    printMatrix(matrixRes, matrixSize, matrixSize);
-    resetMatrix(matrixRes, matrixSize, matrixSize);
-}
 
 void OnMultLineParallel(double *matrixA, double *matrixB, double *matrixRes, int matrixSize, int numThreads) {
     int threadsUsed = getActualThreads(numThreads);
@@ -179,7 +139,7 @@ void OnMultLineParallel(double *matrixA, double *matrixB, double *matrixRes, int
     double a_ik;
     double start = omp_get_wtime();
 
-    #pragma omp parallel for default(none) \
+    #pragma omp parallel for num_threads(threadsUsed) default(none) \
         shared(matrixA, matrixB, matrixRes, matrixSize) \
         private(i, j, k, a_ik) \
         schedule(static)
@@ -206,14 +166,13 @@ void OnMultLineParallelSimd(double *matrixA, double *matrixB, double *matrixRes,
     double a_ik;
     double start = omp_get_wtime();
 
-    #pragma omp parallel for default(none) \
+    #pragma omp parallel for simd num_threads(threadsUsed) default(none) \
         shared(matrixA, matrixB, matrixRes, matrixSize) \
         private(i, j, k, a_ik) \
         schedule(static)
     for (i = 0; i < matrixSize; i++) {
         for (k = 0; k < matrixSize; k++) {
             a_ik = matrixA[i * matrixSize + k];
-            #pragma omp simd
             for (j = 0; j < matrixSize; j++) {
                 matrixRes[i * matrixSize + j] += a_ik * matrixB[k * matrixSize + j];
             }
@@ -227,30 +186,44 @@ void OnMultLineParallelSimd(double *matrixA, double *matrixB, double *matrixRes,
     resetMatrix(matrixRes, matrixSize, matrixSize);
 }
 
-// collapse(2) on (i,k) causes races on C[i][j], so atomic is needed
-void OnMultLineParallelCollapseAtomic(double *matrixA, double *matrixB, double *matrixRes, int matrixSize, int numThreads) {
+void OnMultLineParallelCollapse(double *matrixA, double *matrixB, double *matrixRes,
+                                int matrixSize, int numThreads) {
     int threadsUsed = getActualThreads(numThreads);
+    const int blockSize = 64;
 
-    int i, j, k;
+    int ii, jj, kk, i, j, k;
     double a_ik;
     double start = omp_get_wtime();
 
-    #pragma omp parallel for collapse(2) default(none) \
-        shared(matrixA, matrixB, matrixRes, matrixSize) \
-        private(i, j, k, a_ik) \
+    #pragma omp parallel for num_threads(threadsUsed) collapse(2) default(none) \
+        shared(matrixA, matrixB, matrixRes, matrixSize, blockSize) \
+        private(ii, jj, kk, i, j, k, a_ik) \
         schedule(static)
-    for (i = 0; i < matrixSize; i++) {
-        for (k = 0; k < matrixSize; k++) {
-            a_ik = matrixA[i * matrixSize + k];
-            for (j = 0; j < matrixSize; j++) {
-                matrixRes[i * matrixSize + j] += a_ik * matrixB[k * matrixSize + j];
+    for (ii = 0; ii < matrixSize; ii += blockSize) {
+        for (jj = 0; jj < matrixSize; jj += blockSize) {
+
+            int iMax = (ii + blockSize < matrixSize) ? (ii + blockSize) : matrixSize;
+            int jMax = (jj + blockSize < matrixSize) ? (jj + blockSize) : matrixSize;
+
+            for (kk = 0; kk < matrixSize; kk += blockSize) {
+                int kMax = (kk + blockSize < matrixSize) ? (kk + blockSize) : matrixSize;
+
+                for (i = ii; i < iMax; i++) {
+                    for (k = kk; k < kMax; k++) {
+                        a_ik = matrixA[i * matrixSize + k];
+                        for (j = jj; j < jMax; j++) {
+                            matrixRes[i * matrixSize + j] +=
+                                a_ik * matrixB[k * matrixSize + j];
+                        }
+                    }
+                }
             }
         }
     }
 
     double end = omp_get_wtime();
 
-    logResult("OnMultLineParallelCollapseAtomic", matrixSize, end - start, threadsUsed);
+    logResult("OnMultLineParallelCollapseTiled", matrixSize, end - start, threadsUsed);
     printMatrix(matrixRes, matrixSize, matrixSize);
     resetMatrix(matrixRes, matrixSize, matrixSize);
 }
@@ -306,10 +279,8 @@ vector<int> parseSizes(int start, int argc, char *argv[]) {
 
 void printUsage(const char *program) {
     cerr << "Usage:\n";
-    cerr << "  " << program << " v1_serial <size1> <size2> ...\n";
-    cerr << "  " << program << " v1_omp <threads> <size1> <size2> ...\n";
-    cerr << "  " << program << " v1_collapse <threads> <size1> <size2> ...\n";
-    cerr << "  " << program << " v2_serial <size1> <size2> ...\n";
+    cerr << "  " << program << " v1_1 <threads> <size1> <size2> ...\n";
+    cerr << "  " << program << " v1_2 <threads> <size1> <size2> ...\n";
     cerr << "  " << program << " v2_omp <threads> <size1> <size2> ...\n";
     cerr << "  " << program << " v2_simd <threads> <size1> <size2> ...\n";
     cerr << "  " << program << " v2_collapse <threads> <size1> <size2> ...\n";
@@ -322,26 +293,6 @@ int main(int argc, char *argv[]) {
     }
 
     string cmd = argv[1];
-
-    if (cmd == "v1_serial") {
-        vector<int> sizes = parseSizes(2, argc, argv);
-        for (int size : sizes) {
-            Matrices m = allocateMatrices(size);
-            OnMult(m.A, m.B, m.C, size);
-            freeMatrices(m);
-        }
-        return 0;
-    }
-
-    if (cmd == "v2_serial") {
-        vector<int> sizes = parseSizes(2, argc, argv);
-        for (int size : sizes) {
-            Matrices m = allocateMatrices(size);
-            OnMultLine(m.A, m.B, m.C, size);
-            freeMatrices(m);
-        }
-        return 0;
-    }
 
     if (argc < 4) {
         printUsage(argv[0]);
@@ -356,7 +307,7 @@ int main(int argc, char *argv[]) {
 
     vector<int> sizes = parseSizes(3, argc, argv);
 
-    if (cmd == "v1_omp") {
+    if (cmd == "v1_1") {
         for (int size : sizes) {
             Matrices m = allocateMatrices(size);
             OnMultParallel(m.A, m.B, m.C, size, numThreads);
@@ -365,10 +316,10 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-    if (cmd == "v1_collapse") {
+    if (cmd == "v1_2") {
         for (int size : sizes) {
             Matrices m = allocateMatrices(size);
-            OnMultParallelCollapse(m.A, m.B, m.C, size, numThreads);
+            OnMultParallel2(m.A, m.B, m.C, size, numThreads);
             freeMatrices(m);
         }
         return 0;
@@ -395,7 +346,7 @@ int main(int argc, char *argv[]) {
     if (cmd == "v2_collapse") {
         for (int size : sizes) {
             Matrices m = allocateMatrices(size);
-            OnMultLineParallelCollapseAtomic(m.A, m.B, m.C, size, numThreads);
+            OnMultLineParallelCollapse(m.A, m.B, m.C, size, numThreads);
             freeMatrices(m);
         }
         return 0;

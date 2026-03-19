@@ -24,21 +24,17 @@ echo "========================================"
 echo "Part 2.1 - 4 threads, sizes 1024..3072"
 echo "========================================"
 
-echo "Running Version 1 parallel (4 threads)..."
-./"$BIN" v1_omp 4 "${SMALL_SIZES[@]}" \
-  >> "$RESULTS_DIR/v1_omp_4_small.txt"
+echo "Running Version 1 parallel 1 (4 threads)..."
+./"$BIN" v1_1 4 "${SMALL_SIZES[@]}" \
+  >> "$RESULTS_DIR/v1_parallel_1.txt"
 
-echo "Running Version 1 collapse(2) (4 threads)..."
-./"$BIN" v1_collapse 4 "${SMALL_SIZES[@]}" \
-  >> "$RESULTS_DIR/v1_collapse_4_small.txt"
+echo "Running Version 1 parallel 2 (4 threads)..."
+./"$BIN" v1_2 4 "${SMALL_SIZES[@]}" \
+  >> "$RESULTS_DIR/v1_parallel_2.txt"
 
 echo "Running Version 2 parallel (4 threads)..."
 ./"$BIN" v2_omp 4 "${SMALL_SIZES[@]}" \
   >> "$RESULTS_DIR/v2_omp_4_small.txt"
-
-echo "Running Version 2 simd (4 threads)..."
-./"$BIN" v2_simd 4 "${SMALL_SIZES[@]}" \
-  >> "$RESULTS_DIR/v2_simd_4_small.txt"
 
 echo "========================================"
 echo "Part 2.2 - size 8192, threads 4..24"

@@ -1,6 +1,6 @@
-OnMultLineParallelCollapseAtomic /// Matrix Size: 8192 /// Threads: 4
-Time: 90.105676 seconds
-GFLOPS: 12.202468
+OnMultLineParallelCollapseTiled /// Matrix Size: 8192 /// Threads: 4
+Time: 64.861823 seconds
+GFLOPS: 16.951599
 
 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 
 
