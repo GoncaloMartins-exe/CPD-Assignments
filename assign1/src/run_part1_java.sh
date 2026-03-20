@@ -18,7 +18,7 @@ echo "Running Java OnMult tests..."
 for n in "${SIZES[@]}"
 do
     echo "OnMult size $n"
-    java "$JAVA_CLASS" normal "$n" \
+    java -cp . "$JAVA_CLASS" normal "$n" \
         >> "$RESULTS_DIR/java_onmult.txt"
 done
 
@@ -28,7 +28,7 @@ echo "Running Java OnMultLine tests..."
 for n in "${SIZES[@]}"
 do
     echo "OnMultLine size $n"
-    java "$JAVA_CLASS" line "$n" \
+    java -cp . "$JAVA_CLASS" line "$n" \
         >> "$RESULTS_DIR/java_onmultline.txt"
 done
 

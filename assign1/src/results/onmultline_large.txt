@@ -1,0 +1,42 @@
+OnMultLine /// Matrix Size: 4096
+Time: 36.145231 seconds
+
+8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 
+
+OnMultLine /// Matrix Size: 6144
+Time: 123.171518 seconds
+
+1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 
+
+OnMultLine /// Matrix Size: 8192
+Time: 292.606621 seconds
+
+3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 
+
+OnMultLine /// Matrix Size: 10240
+Time: 562.555978 seconds
+
+5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 
+
+
+ Performance counter stats for './matrixproduct line 4096 6144 8192 10240':
+
+     <not counted>      cpu_atom/cycles/                                                        (0.00%)
+ 5,005,688,496,220      cpu_core/cycles/                                                      
+     <not counted>      cpu_atom/instructions/                                                  (0.00%)
+15,414,471,120,098      cpu_core/instructions/           #    3.08  insn per cycle            
+     <not counted>      cpu_atom/cache-references/                                              (0.00%)
+   242,758,643,546      cpu_core/cache-references/                                            
+     <not counted>      cpu_atom/cache-misses/                                                  (0.00%)
+   233,321,753,861      cpu_core/cache-misses/           #   96.11% of all cache refs         
+     <not counted>      cpu_atom/branches/                                                      (0.00%)
+ 1,927,743,377,923      cpu_core/branches/                                                    
+     <not counted>      cpu_atom/branch-misses/                                                 (0.00%)
+       232,737,802      cpu_core/branch-misses/          #    0.01% of all branches           
+
+    1015.646203042 seconds time elapsed
+
+    1014.161989000 seconds user
+       1.341812000 seconds sys
+
+

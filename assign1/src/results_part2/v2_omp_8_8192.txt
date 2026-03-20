@@ -1,6 +1,6 @@
 OnMultLineParallel /// Matrix Size: 8192 /// Threads: 8
-Time: 59.458123 seconds
-GFLOPS: 18.492202
+Time: 70.726015 seconds
+GFLOPS: 15.546071
 
 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 
 

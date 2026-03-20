@@ -1,0 +1,42 @@
+OnMultBlock /// Matrix Size: 4096 /// Block Size: 512
+Time: 24.720250 seconds
+
+8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 8.39066e+06 
+
+OnMultBlock /// Matrix Size: 6144 /// Block Size: 512
+Time: 86.570554 seconds
+
+1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 1.88774e+07 
+
+OnMultBlock /// Matrix Size: 8192 /// Block Size: 512
+Time: 242.426469 seconds
+
+3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 
+
+OnMultBlock /// Matrix Size: 10240 /// Block Size: 512
+Time: 413.923654 seconds
+
+5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 5.24339e+07 
+
+
+ Performance counter stats for './matrixproduct block 512 4096 6144 8192 10240':
+
+     <not counted>      cpu_atom/cycles/                                                        (0.00%)
+ 3,756,058,435,305      cpu_core/cycles/                                                      
+     <not counted>      cpu_atom/instructions/                                                  (0.00%)
+13,531,404,953,140      cpu_core/instructions/           #    3.60  insn per cycle            
+     <not counted>      cpu_atom/cache-references/                                              (0.00%)
+   327,132,667,959      cpu_core/cache-references/                                            
+     <not counted>      cpu_atom/cache-misses/                                                  (0.00%)
+    12,049,296,361      cpu_core/cache-misses/           #    3.68% of all cache refs         
+     <not counted>      cpu_atom/branches/                                                      (0.00%)
+ 1,934,623,709,841      cpu_core/branches/                                                    
+     <not counted>      cpu_atom/branch-misses/                                                 (0.00%)
+     3,776,318,198      cpu_core/branch-misses/          #    0.20% of all branches           
+
+     768.781629144 seconds time elapsed
+
+     767.352210000 seconds user
+       1.330828000 seconds sys
+
+

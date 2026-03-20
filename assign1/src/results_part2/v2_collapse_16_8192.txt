@@ -1,6 +1,6 @@
 OnMultLineParallelCollapseTiled /// Matrix Size: 8192 /// Threads: 16
-Time: 33.600614 seconds
-GFLOPS: 32.722962
+Time: 45.279923 seconds
+GFLOPS: 24.282542
 
 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 3.35585e+07 
 

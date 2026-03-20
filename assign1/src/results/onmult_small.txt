@@ -1,9 +1,47 @@
-WARNING: perf not found for kernel 6.14.0-1016
+OnMult /// Matrix Size: 1024
+Time: 2.401997 seconds
 
-  You may need to install the following packages for this specific kernel:
-    linux-tools-6.14.0-1016-oem
-    linux-cloud-tools-6.14.0-1016-oem
+524800 524800 524800 524800 524800 524800 524800 524800 524800 524800 
 
-  You may also want to install one of the following packages to keep up to date:
-    linux-tools-oem
-    linux-cloud-tools-oem
+OnMult /// Matrix Size: 1536
+Time: 8.704349 seconds
+
+1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 1.18042e+06 
+
+OnMult /// Matrix Size: 2048
+Time: 23.889789 seconds
+
+2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 2.09818e+06 
+
+OnMult /// Matrix Size: 2560
+Time: 58.282346 seconds
+
+3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 3.27808e+06 
+
+OnMult /// Matrix Size: 3072
+Time: 137.505326 seconds
+
+4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 4.72013e+06 
+
+
+ Performance counter stats for './matrixproduct normal 1024 1536 2048 2560 3072':
+
+     <not counted>      cpu_atom/cycles/                                                        (0.00%)
+ 1,148,562,281,692      cpu_core/cycles/                                                      
+     <not counted>      cpu_atom/instructions/                                                  (0.00%)
+   416,680,876,161      cpu_core/instructions/           #    0.36  insn per cycle            
+     <not counted>      cpu_atom/cache-references/                                              (0.00%)
+    94,820,814,330      cpu_core/cache-references/                                            
+     <not counted>      cpu_atom/cache-misses/                                                  (0.00%)
+    14,733,987,036      cpu_core/cache-misses/           #   15.54% of all cache refs         
+     <not counted>      cpu_atom/branches/                                                      (0.00%)
+    59,598,455,710      cpu_core/branches/                                                    
+     <not counted>      cpu_atom/branch-misses/                                                 (0.00%)
+        24,767,002      cpu_core/branch-misses/          #    0.04% of all branches           
+
+     230.934784270 seconds time elapsed
+
+     230.690769000 seconds user
+       0.207967000 seconds sys
+
+
