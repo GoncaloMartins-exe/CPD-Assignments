@@ -106,19 +106,20 @@ void OnMultParallel2(double *matrixA, double *matrixB, double *matrixRes, int ma
     int threadsUsed = getActualThreads(numThreads);
 
     int i, j, k;
-    double temp;
     double start = omp_get_wtime();
 
     #pragma omp parallel num_threads(threadsUsed) default(none) \
-        private(i,j,k,temp) \
+        private(i,j,k) \
         shared(matrixA, matrixB, matrixRes, matrixSize)
     for (i = 0; i < matrixSize; i++) {
         for (j = 0; j < matrixSize; j++) {
+            double temp;
             temp = 0.0;
-            #pragma omp for
+            #pragma omp for reduction(+:temp)
             for (k = 0; k < matrixSize; k++) {
                 temp += matrixA[i * matrixSize + k] * matrixB[k * matrixSize + j];
             }
+            #pragma omp single
             matrixRes[i * matrixSize + j] = temp;
         }
     }
