@@ -6,6 +6,8 @@ import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.net.Socket;
 
+
+// TODO change this to secure socket
 public class ClientConnection implements AutoCloseable {
     private final Socket socket;
     private final BufferedReader in;
