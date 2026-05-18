@@ -1,0 +1,112 @@
+package chat.client;
+
+import chat.common.Constants;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+
+public class ClientMain {
+    private static volatile String token;
+    private static volatile ClientConnection currentConnection;
+
+    public static void main(String[] args) throws IOException {
+        String host = args.length > 0 ? args[0] : "localhost";
+        int port = args.length > 1 ? Integer.parseInt(args[1]) : Constants.DEFAULT_PORT;
+
+        Reconnector reconnector = new Reconnector(host, port);
+        BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in));
+
+        Thread.startVirtualThread(() -> inputLoop(keyboard));
+
+        while (true) {
+            try {
+                ClientConnection connection = reconnector.connect();
+                currentConnection = connection;
+
+                System.out.println(connection.readLine()); // OK WELCOME
+
+                if (token == null) {
+                    printHelpBeforeLogin();
+                } else {
+                    connection.sendLine("RESUME " + token);
+                }
+
+                receiveLoop(connection);
+
+            } catch (Exception e) {
+                System.out.println("[client] Server unavailable. Retrying...");
+                sleepQuietly(2000);
+            }
+        }
+    }
+
+    private static void inputLoop(BufferedReader keyboard) {
+        try {
+            String line;
+            while ((line = keyboard.readLine()) != null) {
+                ClientConnection conn = currentConnection;
+
+                if (conn != null) {
+                    try {
+                        conn.sendLine(line);
+                    } catch (IOException e) {
+                        System.out.println("[client] Error: Could not send message. Connection lost.");
+                    }
+                }
+
+                if (line.equalsIgnoreCase("QUIT")) {
+                    System.exit(0);
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Keyboard read error: " + e.getMessage());
+        }
+    }
+
+    private static void receiveLoop(ClientConnection connection) throws IOException {
+        String line;
+        while ((line = connection.readLine()) != null) {
+
+            if (line.startsWith("OK RESUMED")) {
+                System.out.println("[client] Reconnected. Session resumed.");
+                continue;
+            }
+
+            if (line.startsWith("ERR SESSION_EXPIRED")) {
+                System.out.println("[client] Session expired. Please log in again.");
+                token = null; // Limpa o token
+                printHelpBeforeLogin();
+                continue;
+            }
+
+            if (line.startsWith("OK TOKEN ")) {
+                token = line.substring("OK TOKEN ".length());
+            }
+
+            System.out.println(line);
+        }
+
+        System.out.println("[client] Connection lost. Reconnecting...");
+        throw new IOException("Connection closed by remote host");
+    }
+
+    private static void printHelpBeforeLogin() {
+        System.out.println("Commands:");
+        System.out.println("  LOGIN alice alice");
+        System.out.println("  LOGIN bob bob");
+        System.out.println("  REGISTER username password");
+        System.out.println("  LIST_ROOMS");
+        System.out.println("  JOIN Library");
+        System.out.println("  MSG hello everyone");
+        System.out.println("  CREATE_AI_ROOM AI doodle | Summarize availability and suggest a meeting time");
+        System.out.println("  QUIT");
+    }
+
+    private static void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException ignored) {
+        }
+    }
+}

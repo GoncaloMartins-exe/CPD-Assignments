@@ -1,0 +1,112 @@
+package chat.server.sessions;
+
+import chat.common.Constants;
+import chat.server.ConnectionContext;
+import chat.server.rooms.Room;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
+
+public class ClientSession {
+    private final String username;
+    private final String token;
+    private final OutboundQueue outboundQueue = new OutboundQueue(Constants.OUTBOUND_QUEUE_CAPACITY);
+    private final ReentrantLock lock = new ReentrantLock();
+
+    private Instant tokenExpiresAt;
+    private ConnectionContext connection;
+    private Room currentRoom;
+    private Thread writerThread;
+
+    public ClientSession(String username, String token, Instant tokenExpiresAt) {
+        this.username = username;
+        this.token = token;
+        this.tokenExpiresAt = tokenExpiresAt;
+    }
+
+    public String username() {
+        return username;
+    }
+
+    public String token() {
+        return token;
+    }
+
+    public Instant tokenExpiresAt() {
+        lock.lock();
+        try {
+            return tokenExpiresAt;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void refreshTokenExpiry(Instant expiry) {
+        lock.lock();
+        try {
+            this.tokenExpiresAt = expiry;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void bindConnection(ConnectionContext newConnection, Thread newWriterThread) {
+        lock.lock();
+        try {
+            if (this.connection != null) {
+                try {
+                    this.connection.close();
+                } catch (Exception ignored) {}
+            }
+
+            if (this.writerThread != null) {
+                this.writerThread.interrupt();
+            }
+
+            this.connection = newConnection;
+            this.writerThread = newWriterThread;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void prependMessage(String line) {
+        outboundQueue.offerFirst(line);
+    }
+
+    public Optional<ConnectionContext> connection() {
+        lock.lock();
+        try {
+            return Optional.ofNullable(connection);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public Optional<Room> currentRoom() {
+        lock.lock();
+        try {
+            return Optional.ofNullable(currentRoom);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void setCurrentRoom(Room room) {
+        lock.lock();
+        try {
+            this.currentRoom = room;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void send(String line) {
+        outboundQueue.offer(line);
+    }
+
+    public String takeOutgoingMessage() throws InterruptedException {
+        return outboundQueue.take();
+    }
+}
