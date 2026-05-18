@@ -27,8 +27,8 @@ public class ClientHandler {
                 return;
             }
 
-            session.bindConnection(connection);
             startWriterThread(session, connection);
+
             readCommands(session, connection);
         } catch (IOException e) {
             System.out.println("Connection ended: " + e.getMessage());
@@ -78,17 +78,25 @@ public class ClientHandler {
                 case "RESUME" -> {
                     if (command.args().isEmpty()) {
                         connection.writeLine("ERR Usage: RESUME token");
-                        continue;
+                        break;
                     }
 
-                    Optional<ClientSession> session = server.sessionManager().resume(command.args().get(0));
-                    if (session.isEmpty()) {
-                        connection.writeLine("ERR Invalid or expired token");
-                        continue;
-                    }
+                    String token = command.args().get(0);
+                    Optional<ClientSession> resumed = server.sessionManager().resume(token);
 
-                    connection.writeLine("OK RESUMED " + session.get().username());
-                    return session.get();
+                    if (resumed.isPresent()) {
+                        ClientSession session = resumed.get();
+
+                        connection.writeLine("OK RESUMED");
+
+                        session.currentRoom().ifPresent(room -> {
+                            connection.writeLine("OK JOINED " + room.name());
+                        });
+
+                        return session;
+                    } else {
+                        connection.writeLine("ERR SESSION_EXPIRED"); //Token expirou ou é inválido
+                    }
                 }
 
                 default -> connection.writeLine("ERR Please LOGIN, REGISTER, or RESUME first");
@@ -99,16 +107,24 @@ public class ClientHandler {
     }
 
     private void startWriterThread(ClientSession session, ConnectionContext connection) {
-        Thread.startVirtualThread(() -> {
+        Thread writer = Thread.startVirtualThread(() -> {
             try {
-                while (!connection.isClosed()) {
+                while (!connection.isClosed() && !Thread.currentThread().isInterrupted()) {
                     String message = session.takeOutgoingMessage();
+
+                    if (Thread.currentThread().isInterrupted()) {
+                        session.prependMessage(message);
+                        break;
+                    }
+
                     connection.writeLine(message);
                 }
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
         });
+
+        session.bindConnection(connection, writer);
     }
 
     private void readCommands(ClientSession session, ConnectionContext connection) throws IOException {

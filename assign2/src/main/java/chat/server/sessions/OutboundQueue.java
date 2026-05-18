@@ -29,6 +29,16 @@ public class OutboundQueue {
         }
     }
 
+    public void offerFirst(String message) {
+        lock.lock();
+        try {
+            queue.addFirst(message);
+            notEmpty.signal();
+        } finally {
+            lock.unlock();
+        }
+    }
+
     public String take() throws InterruptedException {
         lock.lock();
         try {
