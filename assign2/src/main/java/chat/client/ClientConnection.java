@@ -23,8 +23,11 @@ public class ClientConnection implements AutoCloseable {
         return in.readLine();
     }
 
-    public void sendLine(String line) {
+    public void sendLine(String line) throws IOException {
         out.println(line);
+        if (out.checkError()) {
+            throw new IOException("Write failed: connection lost.");
+        }
     }
 
     @Override

@@ -17,6 +17,7 @@ public class ClientSession {
     private Instant tokenExpiresAt;
     private ConnectionContext connection;
     private Room currentRoom;
+    private Thread writerThread;
 
     public ClientSession(String username, String token, Instant tokenExpiresAt) {
         this.username = username;
@@ -50,17 +51,28 @@ public class ClientSession {
         }
     }
 
-    public void bindConnection(ConnectionContext newConnection) {
+    public void bindConnection(ConnectionContext newConnection, Thread newWriterThread) {
         lock.lock();
         try {
             if (this.connection != null) {
-                this.connection.close();
+                try {
+                    this.connection.close();
+                } catch (Exception ignored) {}
+            }
+
+            if (this.writerThread != null) {
+                this.writerThread.interrupt();
             }
 
             this.connection = newConnection;
+            this.writerThread = newWriterThread;
         } finally {
             lock.unlock();
         }
+    }
+
+    public void prependMessage(String line) {
+        outboundQueue.offerFirst(line);
     }
 
     public Optional<ConnectionContext> connection() {

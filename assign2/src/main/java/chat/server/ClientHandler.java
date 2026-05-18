@@ -27,8 +27,8 @@ public class ClientHandler {
                 return;
             }
 
-            session.bindConnection(connection);
             startWriterThread(session, connection);
+
             readCommands(session, connection);
         } catch (IOException e) {
             System.out.println("Connection ended: " + e.getMessage());
@@ -99,16 +99,24 @@ public class ClientHandler {
     }
 
     private void startWriterThread(ClientSession session, ConnectionContext connection) {
-        Thread.startVirtualThread(() -> {
+        Thread writer = Thread.startVirtualThread(() -> {
             try {
-                while (!connection.isClosed()) {
+                while (!connection.isClosed() && !Thread.currentThread().isInterrupted()) {
                     String message = session.takeOutgoingMessage();
+
+                    if (Thread.currentThread().isInterrupted()) {
+                        session.prependMessage(message);
+                        break;
+                    }
+
                     connection.writeLine(message);
                 }
             } catch (InterruptedException ignored) {
                 Thread.currentThread().interrupt();
             }
         });
+
+        session.bindConnection(connection, writer);
     }
 
     private void readCommands(ClientSession session, ConnectionContext connection) throws IOException {

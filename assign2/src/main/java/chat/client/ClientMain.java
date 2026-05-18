@@ -8,6 +8,7 @@ import java.io.InputStreamReader;
 
 public class ClientMain {
     private static volatile String token;
+    private static volatile ClientConnection currentConnection;
 
     public static void main(String[] args) throws IOException {
         String host = args.length > 0 ? args[0] : "localhost";
@@ -16,9 +17,14 @@ public class ClientMain {
         Reconnector reconnector = new Reconnector(host, port);
         BufferedReader keyboard = new BufferedReader(new InputStreamReader(System.in));
 
+        Thread.startVirtualThread(() -> inputLoop(keyboard));
+
         while (true) {
-            try (ClientConnection connection = reconnector.connect()) {
-                System.out.println(connection.readLine());
+            try {
+                ClientConnection connection = reconnector.connect();
+                currentConnection = connection;
+
+                System.out.println(connection.readLine()); // OK WELCOME
 
                 if (token == null) {
                     printHelpBeforeLogin();
@@ -26,40 +32,54 @@ public class ClientMain {
                     connection.sendLine("RESUME " + token);
                 }
 
-                Thread receiver = Thread.startVirtualThread(() -> receiveLoop(connection));
-                inputLoop(connection, keyboard);
-                receiver.join();
+                receiveLoop(connection);
+
             } catch (Exception e) {
-                System.out.println("Disconnected. Reconnecting soon...");
-                sleepQuietly(1000);
+                System.out.println("[client] Server unavailable. Retrying...");
+                sleepQuietly(2000);
             }
         }
     }
 
-    private static void inputLoop(ClientConnection connection, BufferedReader keyboard) throws IOException {
-        String line;
-        while ((line = keyboard.readLine()) != null) {
-            connection.sendLine(line);
-
-            if (line.equalsIgnoreCase("QUIT")) {
-                System.exit(0);
-            }
-        }
-    }
-
-    private static void receiveLoop(ClientConnection connection) {
+    private static void inputLoop(BufferedReader keyboard) {
         try {
             String line;
-            while ((line = connection.readLine()) != null) {
-                System.out.println(line);
+            while ((line = keyboard.readLine()) != null) {
+                ClientConnection conn = currentConnection;
 
-                if (line.startsWith("OK TOKEN ")) {
-                    token = line.substring("OK TOKEN ".length());
+                if (conn != null) {
+                    try {
+                        conn.sendLine(line);
+                    } catch (IOException e) {
+                        System.out.println("[client] Error: Could not send message. Connection lost.");
+                    }
+                }
+
+                if (line.equalsIgnoreCase("QUIT")) {
+                    System.exit(0);
                 }
             }
-        } catch (IOException ignored) {
-            // Reconnect loop in main will handle this.
+        } catch (IOException e) {
+            System.out.println("Keyboard read error: " + e.getMessage());
         }
+    }
+
+    private static void receiveLoop(ClientConnection connection) throws IOException {
+        String line;
+        while ((line = connection.readLine()) != null) {
+            System.out.println(line);
+
+            if (line.startsWith("OK TOKEN ")) {
+                token = line.substring("OK TOKEN ".length());
+            }
+
+            if (line.startsWith("OK RESUMED")) {
+                System.out.println("[client] Reconnected. Session resumed.");
+            }
+        }
+
+        System.out.println("[client] Connection lost. Reconnecting...");
+        throw new IOException("Connection closed by remote host");
     }
 
     private static void printHelpBeforeLogin() {
@@ -78,7 +98,6 @@ public class ClientMain {
         try {
             Thread.sleep(millis);
         } catch (InterruptedException ignored) {
-            Thread.currentThread().interrupt();
         }
     }
 }
