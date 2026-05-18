@@ -67,15 +67,23 @@ public class ClientMain {
     private static void receiveLoop(ClientConnection connection) throws IOException {
         String line;
         while ((line = connection.readLine()) != null) {
-            System.out.println(line);
+
+            if (line.startsWith("OK RESUMED")) {
+                System.out.println("[client] Reconnected. Session resumed.");
+                continue;
+            }
+
+            if (line.startsWith("ERR SESSION_EXPIRED")) {
+                System.out.println("[client] Session expired. Please log in again.");
+                token = null; // Limpa o token
+                continue;
+            }
 
             if (line.startsWith("OK TOKEN ")) {
                 token = line.substring("OK TOKEN ".length());
             }
 
-            if (line.startsWith("OK RESUMED")) {
-                System.out.println("[client] Reconnected. Session resumed.");
-            }
+            System.out.println(line);
         }
 
         System.out.println("[client] Connection lost. Reconnecting...");
