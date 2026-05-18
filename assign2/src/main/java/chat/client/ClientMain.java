@@ -76,6 +76,7 @@ public class ClientMain {
             if (line.startsWith("ERR SESSION_EXPIRED")) {
                 System.out.println("[client] Session expired. Please log in again.");
                 token = null; // Limpa o token
+                printHelpBeforeLogin();
                 continue;
             }
 
