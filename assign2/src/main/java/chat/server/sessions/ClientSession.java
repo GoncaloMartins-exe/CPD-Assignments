@@ -109,4 +109,8 @@ public class ClientSession {
     public String takeOutgoingMessage() throws InterruptedException {
         return outboundQueue.take();
     }
+
+    public String takeOutgoingMessageWithTimeout(long timeout, java.util.concurrent.TimeUnit unit) throws InterruptedException {
+        return outboundQueue.poll(timeout, unit);
+    }
 }

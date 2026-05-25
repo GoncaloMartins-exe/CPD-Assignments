@@ -51,4 +51,18 @@ public class OutboundQueue {
             lock.unlock();
         }
     }
+
+    public String poll(long timeout, java.util.concurrent.TimeUnit unit) throws InterruptedException {
+        lock.lock();
+        try {
+            long nanos = unit.toNanos(timeout);
+            while (queue.isEmpty()) {
+                if (nanos <= 0) return null;
+                nanos = notEmpty.awaitNanos(nanos);
+            }
+            return queue.removeFirst();
+        } finally {
+            lock.unlock();
+        }
+    }
 }

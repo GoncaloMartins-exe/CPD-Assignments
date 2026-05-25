@@ -68,6 +68,11 @@ public class ClientMain {
         String line;
         while ((line = connection.readLine()) != null) {
 
+            if (line.equals("PING")) {
+                connection.sendLine("PONG");
+                continue;
+            }
+
             if (line.startsWith("OK RESUMED")) {
                 System.out.println("[client] Reconnected. Session resumed.");
                 continue;
