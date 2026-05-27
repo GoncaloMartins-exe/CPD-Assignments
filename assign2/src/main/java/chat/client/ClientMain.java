@@ -53,6 +53,8 @@ public class ClientMain {
                     } catch (IOException e) {
                         System.out.println("[client] Error: Could not send message. Connection lost.");
                     }
+                } else {
+                    System.out.println("[client] Cannot send message while disconnected.");
                 }
 
                 if (line.equalsIgnoreCase("QUIT")) {
@@ -75,6 +77,18 @@ public class ClientMain {
 
             if (line.startsWith("OK RESUMED")) {
                 System.out.println("[client] Reconnected. Session resumed.");
+                continue;
+            }
+
+            if (line.startsWith("OK CURRENT_ROOM ")) {
+                System.out.println("[client] Reconnected. You are still in room " + line.substring("OK CURRENT_ROOM ".length()) + ".");
+                continue;
+            }
+
+            if (line.startsWith("OK LOGOUT")) {
+                token = null;
+                System.out.println("[client] Logged out.");
+                printHelpBeforeLogin();
                 continue;
             }
 
@@ -105,6 +119,8 @@ public class ClientMain {
         System.out.println("  JOIN Library");
         System.out.println("  MSG hello everyone");
         System.out.println("  CREATE_AI_ROOM AI doodle | Summarize availability and suggest a meeting time");
+        System.out.println("  HELP");
+        System.out.println("  LOGOUT");
         System.out.println("  QUIT");
     }
 

@@ -9,4 +9,5 @@ build/
 
 # OS
 .DS_Store
-Thumbs.db
+Thumbs.dbcerts/
+data/users.txt

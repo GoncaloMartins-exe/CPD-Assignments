@@ -5,10 +5,9 @@ plugins {
 group = 'chat'
 version = '0.1.0'
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+def javaVersion = JavaVersion.current()
+if (!javaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
+    throw new GradleException("Java 21 or newer is required. Current Gradle JVM is ${System.getProperty('java.version')}.")
 }
 
 application {

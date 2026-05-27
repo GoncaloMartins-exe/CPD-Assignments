@@ -102,6 +102,17 @@ public class ClientSession {
         }
     }
 
+    public void clearCurrentRoom(Room room) {
+        lock.lock();
+        try {
+            if (this.currentRoom == room) {
+                this.currentRoom = null;
+            }
+        } finally {
+            lock.unlock();
+        }
+    }
+
     public void send(String line) {
         outboundQueue.offer(line);
     }

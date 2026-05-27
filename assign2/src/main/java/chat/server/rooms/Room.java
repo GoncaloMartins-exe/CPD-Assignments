@@ -56,6 +56,7 @@ public abstract class Room {
         }
 
         if (removed) {
+            session.clearCurrentRoom(this);
             broadcastSystem(session.username() + " leaves the room");
         }
     }

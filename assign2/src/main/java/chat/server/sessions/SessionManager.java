@@ -29,11 +29,31 @@ public class SessionManager {
 
         ClientSession value = session.get();
         if (tokenService.isExpired(value.tokenExpiresAt())) {
-            sessionsByToken.remove(token);
+            invalidate(token);
             return Optional.empty();
         }
 
         value.refreshTokenExpiry(tokenService.expiryTime());
         return Optional.of(value);
+    }
+
+    public void invalidate(String token) {
+        sessionsByToken.remove(token).ifPresent(session -> {
+            session.currentRoom().ifPresent(room -> room.leave(session));
+            session.connection().ifPresent(connection -> {
+                try {
+                    connection.close();
+                } catch (Exception ignored) {
+                }
+            });
+        });
+    }
+
+    public void cleanupExpiredSessions() {
+        for (ClientSession session : sessionsByToken.valuesSnapshot()) {
+            if (tokenService.isExpired(session.tokenExpiresAt())) {
+                invalidate(session.token());
+            }
+        }
     }
 }

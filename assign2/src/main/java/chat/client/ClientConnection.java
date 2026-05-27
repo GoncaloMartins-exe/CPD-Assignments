@@ -1,20 +1,23 @@
 package chat.client;
 
+import chat.common.security.TlsConfig;
+
+import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLSocketFactory;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
-import java.net.Socket;
 
-
-// TODO change this to secure socket
 public class ClientConnection implements AutoCloseable {
-    private final Socket socket;
+    private final SSLSocket socket;
     private final BufferedReader in;
     private final PrintWriter out;
 
-    public ClientConnection(String host, int port) throws IOException {
-        this.socket = new Socket(host, port);
+    public ClientConnection(String host, int port, SSLSocketFactory socketFactory) throws IOException {
+        this.socket = (SSLSocket) socketFactory.createSocket(host, port);
+        TlsConfig.configureClientSocket(socket);
+        socket.startHandshake();
         this.in = new BufferedReader(new InputStreamReader(socket.getInputStream()));
         this.out = new PrintWriter(socket.getOutputStream(), true);
     }
