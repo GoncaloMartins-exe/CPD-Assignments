@@ -21,7 +21,7 @@ public class AIRoom extends Room {
         Thread.startVirtualThread(this::generateBotResponse);
     }
 
-    private void generateBotResponse() {
+    public void generateBotResponse() {
         aiLock.lock();
         try {
             List<Message> context = messagesSnapshot();

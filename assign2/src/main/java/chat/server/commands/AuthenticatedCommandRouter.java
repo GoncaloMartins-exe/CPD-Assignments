@@ -4,6 +4,7 @@ import chat.server.ChatServer;
 import chat.server.ConnectionContext;
 import chat.server.protocol.Command;
 import chat.server.protocol.CommandType;
+import chat.server.rooms.AIRoom;
 import chat.server.rooms.Room;
 import chat.server.sessions.ClientSession;
 
@@ -26,6 +27,7 @@ public class AuthenticatedCommandRouter {
         handlers.put(CommandType.LEAVE, this::leaveRoom);
         handlers.put(CommandType.HELP, this::help);
         handlers.put(CommandType.LOGOUT, this::logout);
+        handlers.put(CommandType.AI, this::spawnAI);
         handlers.put(CommandType.QUIT, this::quit);
     }
 
@@ -100,7 +102,7 @@ public class AuthenticatedCommandRouter {
     }
 
     private boolean help(ClientSession session, ConnectionContext connection, Command command) {
-        connection.writeLine("OK HELP LIST_ROOMS | JOIN room | CREATE_AI_ROOM room | prompt | MSG text | LEAVE | LOGOUT | QUIT");
+        connection.writeLine("OK HELP LIST_ROOMS | JOIN room | CREATE_AI_ROOM room | AI | prompt | MSG text | LEAVE | LOGOUT | QUIT");
         return true;
     }
 
@@ -109,6 +111,26 @@ public class AuthenticatedCommandRouter {
         server.sessionManager().invalidate(session.token());
         connection.close();
         return false;
+    }
+
+    private boolean spawnAI(ClientSession session, ConnectionContext connection, Command command) {
+        Optional<Room> currentRoom = session.currentRoom();
+        if (currentRoom.isEmpty()) {
+            connection.writeLine("ERR ROOM_REQUIRED You are not in a room");
+            return true;
+        }
+
+        if (!(currentRoom.get() instanceof AIRoom)) {
+            connection.writeLine("ERR ROOM_TYPE_MISMATCH You need to be in an AI Room to run this command");
+            return true;
+        }
+
+        if (currentRoom.get() instanceof AIRoom currentAiRoom) {
+            Thread.startVirtualThread(currentAiRoom::generateBotResponse);
+            return true;
+        }
+
+        return true;
     }
 
     private boolean quit(ClientSession session, ConnectionContext connection, Command command) {

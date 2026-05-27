@@ -15,6 +15,7 @@ public enum CommandType {
     LOGOUT,
     QUIT,
     PONG,
+    AI,
     UNKNOWN;
 
     public static CommandType fromWireName(String name) {
