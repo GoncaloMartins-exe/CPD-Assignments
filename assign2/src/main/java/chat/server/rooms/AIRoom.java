@@ -16,12 +16,11 @@ public class AIRoom extends Room {
         this.ollamaClient = ollamaClient;
     }
 
-    @Override
-    protected void afterUserMessage(Message message) {
+    public void triggerAI() {
         Thread.startVirtualThread(this::generateBotResponse);
     }
 
-    public void generateBotResponse() {
+    private void generateBotResponse() {
         aiLock.lock();
         try {
             List<Message> context = messagesSnapshot();

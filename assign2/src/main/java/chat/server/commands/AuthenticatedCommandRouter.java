@@ -114,22 +114,23 @@ public class AuthenticatedCommandRouter {
     }
 
     private boolean spawnAI(ClientSession session, ConnectionContext connection, Command command) {
-        Optional<Room> currentRoom = session.currentRoom();
-        if (currentRoom.isEmpty()) {
+        Optional<Room> roomOpt = session.currentRoom();
+
+        if (roomOpt.isEmpty()) {
             connection.writeLine("ERR ROOM_REQUIRED You are not in a room");
             return true;
         }
 
-        if (!(currentRoom.get() instanceof AIRoom)) {
-            connection.writeLine("ERR ROOM_TYPE_MISMATCH You need to be in an AI Room to run this command");
+        Room currentRoom = roomOpt.get();
+
+        if (currentRoom instanceof AIRoom currentAiRoom) {
+            connection.writeLine("OK AI");
+            connection.writeLine("Generating AI response...");
+            currentAiRoom.triggerAI();
             return true;
         }
 
-        if (currentRoom.get() instanceof AIRoom currentAiRoom) {
-            Thread.startVirtualThread(currentAiRoom::generateBotResponse);
-            return true;
-        }
-
+        connection.writeLine("ERR ROOM_TYPE_MISMATCH You need to be in an AI Room");
         return true;
     }
 
