@@ -1,10 +1,13 @@
 package chat.server;
 
 import chat.common.Constants;
+import chat.common.security.TlsConfig;
 
+import javax.net.ssl.SSLServerSocket;
+import javax.net.ssl.SSLServerSocketFactory;
 import java.io.IOException;
-import java.net.ServerSocket;
 import java.net.Socket;
+import java.nio.file.Path;
 
 public class ServerMain {
     public static void main(String[] args) throws IOException {
@@ -13,8 +16,16 @@ public class ServerMain {
         ChatServer server = new ChatServer();
         ClientHandler clientHandler = new ClientHandler(server);
 
-        try (ServerSocket serverSocket = new ServerSocket(port)) {
-            System.out.println("Chat server listening on port " + port);
+        SSLServerSocketFactory socketFactory = TlsConfig.serverSocketFactory(
+                Path.of(Constants.SERVER_KEYSTORE_PATH),
+                Constants.KEYSTORE_PASSWORD,
+                Constants.KEY_PASSWORD
+        );
+
+        try (SSLServerSocket serverSocket = (SSLServerSocket) socketFactory.createServerSocket(port)) {
+            TlsConfig.configureServerSocket(serverSocket);
+            System.out.println("Secure chat server listening on port " + port);
+            System.out.println("TLS " + TlsConfig.securitySummary());
 
             while (true) {
                 Socket socket = serverSocket.accept();

@@ -1,21 +1,27 @@
 package chat.server;
 
+import chat.common.Constants;
 import chat.server.auth.AuthResult;
+import chat.server.commands.AuthenticatedCommandRouter;
 import chat.server.protocol.Command;
+import chat.server.protocol.CommandType;
 import chat.server.protocol.ProtocolParser;
-import chat.server.rooms.Room;
 import chat.server.sessions.ClientSession;
 
 import java.io.IOException;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 public class ClientHandler {
     private final ChatServer server;
     private final ProtocolParser parser = new ProtocolParser();
+    private final AuthenticatedCommandRouter authenticatedCommandRouter;
 
     public ClientHandler(ChatServer server) {
         this.server = server;
+        this.authenticatedCommandRouter = new AuthenticatedCommandRouter(server);
     }
 
     public void handle(Socket socket) {
@@ -29,20 +35,12 @@ public class ClientHandler {
             }
 
             startWriterThread(session, connection);
-
             readCommands(session, connection);
 
-            if (session != null) {
-                System.out.println("[server] Connection terminated by user: " + session.username());
-            }
+            System.out.println("[server] Connection ended for user: " + session.username());
         } catch (IOException e) {
-            String username = (session != null) ? session.username() : "Desconhecido";
+            String username = (session != null) ? session.username() : "unknown";
             System.out.println("[server] Connection lost with client (" + username + "): " + e.getMessage());
-        } finally {
-            if (session != null) {
-                ClientSession finalSession = session;
-                session.currentRoom().ifPresent(room -> room.leave(finalSession));
-            }
         }
     }
 
@@ -52,16 +50,17 @@ public class ClientHandler {
             if (line == null) {
                 return null;
             }
-            if (line.equals("PONG")) {
-                continue;
-            }
 
             Command command = parser.parse(line);
 
-            switch (command.name()) {
-                case "LOGIN" -> {
+            switch (command.type()) {
+                case PONG -> {
+                    continue;
+                }
+
+                case LOGIN -> {
                     if (command.args().size() < 2) {
-                        connection.writeLine("ERR Usage: LOGIN username password");
+                        connection.writeLine("ERR BAD_ARGUMENTS Usage: LOGIN username password");
                         continue;
                     }
 
@@ -70,7 +69,7 @@ public class ClientHandler {
 
                     AuthResult result = server.authService().login(username, password);
                     if (!result.success()) {
-                        connection.writeLine("ERR " + result.message());
+                        connection.writeLine("ERR AUTH_FAILED " + result.message());
                         continue;
                     }
 
@@ -79,20 +78,20 @@ public class ClientHandler {
                     return session;
                 }
 
-                case "REGISTER" -> {
+                case REGISTER -> {
                     if (command.args().size() < 2) {
-                        connection.writeLine("ERR Usage: REGISTER username password");
+                        connection.writeLine("ERR BAD_ARGUMENTS Usage: REGISTER username password");
                         continue;
                     }
 
                     AuthResult result = server.authService().register(command.args().get(0), command.args().get(1));
-                    connection.writeLine(result.success() ? "OK REGISTERED" : "ERR " + result.message());
+                    connection.writeLine(result.success() ? "OK REGISTERED" : "ERR USER_EXISTS " + result.message());
                 }
 
-                case "RESUME" -> {
+                case RESUME -> {
                     if (command.args().isEmpty()) {
-                        connection.writeLine("ERR Usage: RESUME token");
-                        break;
+                        connection.writeLine("ERR BAD_ARGUMENTS Usage: RESUME token");
+                        continue;
                     }
 
                     String token = command.args().get(0);
@@ -100,20 +99,17 @@ public class ClientHandler {
 
                     if (resumed.isPresent()) {
                         ClientSession session = resumed.get();
-
-                        connection.writeLine("OK RESUMED");
-
-                        session.currentRoom().ifPresent(room -> {
-                            connection.writeLine("OK JOINED " + room.name());
-                        });
-
+                        connection.writeLine("OK RESUMED " + session.username());
+                        session.currentRoom().ifPresent(room -> connection.writeLine("OK CURRENT_ROOM " + room.name()));
                         return session;
-                    } else {
-                        connection.writeLine("ERR SESSION_EXPIRED"); //Token expirou ou é inválido
                     }
+
+                    connection.writeLine("ERR SESSION_EXPIRED Token is invalid or expired");
                 }
 
-                default -> connection.writeLine("ERR Please LOGIN, REGISTER, or RESUME first");
+                case HELP -> connection.writeLine("OK HELP LOGIN user pass | REGISTER user pass | RESUME token");
+
+                default -> connection.writeLine("ERR NOT_AUTHENTICATED Please LOGIN, REGISTER, or RESUME first");
             }
         }
 
@@ -124,15 +120,16 @@ public class ClientHandler {
         Thread writer = Thread.startVirtualThread(() -> {
             try {
                 while (!connection.isClosed() && !Thread.currentThread().isInterrupted()) {
-                    String message = session.takeOutgoingMessageWithTimeout(chat.common.Constants.HEARTBEAT_INTERVAL_SECONDS, java.util.concurrent.TimeUnit.SECONDS);
+                    String message = session.takeOutgoingMessageWithTimeout(Constants.HEARTBEAT_INTERVAL_SECONDS, TimeUnit.SECONDS);
 
                     if (Thread.currentThread().isInterrupted()) {
-                        if (message != null) session.prependMessage(message);
+                        if (message != null) {
+                            session.prependMessage(message);
+                        }
                         break;
                     }
 
                     if (message == null) {
-                        System.out.println("[server] PING ...");
                         connection.writeLine("PING");
                     } else {
                         connection.writeLine(message);
@@ -146,66 +143,25 @@ public class ClientHandler {
         session.bindConnection(connection, writer);
     }
 
-    private void readCommands(ClientSession session, ConnectionContext connection) {
+    private void readCommands(ClientSession session, ConnectionContext connection) throws IOException {
         try {
-            connection.setSoTimeout(chat.common.Constants.HEARTBEAT_TIMEOUT_MILLIS);
+            connection.setSoTimeout(Constants.HEARTBEAT_TIMEOUT_MILLIS);
 
             String line;
-            while ((line = connection.readLine()) != null) {
-                if (line.equals("PONG")) {
+            while (!connection.isClosed() && (line = connection.readLine()) != null) {
+                Command command = parser.parse(line);
+                if (command.type() == CommandType.PONG) {
                     continue;
                 }
 
-                Command command = parser.parse(line);
-
-                switch (command.name()) {
-                    case "LIST_ROOMS" -> connection.writeLine("OK ROOMS " + String.join(",", server.roomManager().listRoomNames()));
-                    case "JOIN" -> {
-                        if (command.rawTail().isBlank()) {
-                            connection.writeLine("ERR Usage: JOIN roomName");
-                            break;
-                        }
-                        session.currentRoom().ifPresent(room -> room.leave(session));
-                        Room room = server.roomManager().getOrCreateNormalRoom(command.rawTail());
-                        room.join(session);
-                    }
-                    case "CREATE_AI_ROOM" -> {
-                        String[] parts = command.rawTail().split("\\|", 2);
-                        if (parts.length < 2) {
-                            connection.writeLine("ERR Usage: CREATE_AI_ROOM roomName | prompt");
-                            break;
-                        }
-                        boolean created = server.roomManager().createAIRoom(parts[0].trim(), parts[1].trim());
-                        connection.writeLine(created ? "OK AI_ROOM_CREATED " + parts[0].trim() : "ERR Room already exists");
-                    }
-                    case "MSG" -> {
-                        if (command.rawTail().isBlank()) {
-                            connection.writeLine("ERR Usage: MSG text");
-                            break;
-                        }
-                        Optional<Room> room = session.currentRoom();
-                        if (room.isEmpty()) {
-                            connection.writeLine("ERR Join a room first");
-                            break;
-                        }
-                        room.get().postUserMessage(session, command.rawTail());
-                    }
-                    case "LEAVE" -> {
-                        session.currentRoom().ifPresent(room -> room.leave(session));
-                        connection.writeLine("OK LEFT");
-                    }
-                    case "QUIT" -> {
-                        connection.writeLine("OK BYE");
-                        connection.close();
-                        return;
-                    }
-                    default -> connection.writeLine("ERR Unknown command");
+                boolean keepRunning = authenticatedCommandRouter.dispatch(session, connection, command);
+                if (!keepRunning) {
+                    return;
                 }
             }
-        } catch (java.net.SocketTimeoutException e) {
+        } catch (SocketTimeoutException e) {
             System.out.println("[server] Heartbeat timeout: Client " + session.username() + " did not respond. Disconnecting...");
-        } catch (java.io.IOException e) {
-            System.out.println("Connection error: " + e.getMessage());
+            connection.close();
         }
     }
 }

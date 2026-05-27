@@ -30,6 +30,21 @@ public class SafeMap<K, V> {
         }
     }
 
+
+    public Optional<V> putIfAbsent(K key, V value) {
+        lock.writeLock().lock();
+        try {
+            V existing = map.get(key);
+            if (existing == null) {
+                map.put(key, value);
+                return Optional.empty();
+            }
+            return Optional.of(existing);
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+
     public boolean containsKey(K key) {
         lock.readLock().lock();
         try {
