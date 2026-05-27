@@ -672,6 +672,7 @@ The `aiLock` ensures that only one AI generation runs at a time per AI room. Wit
 
 Bot messages are not special at delivery time. They use the same `Room.addAndBroadcast` path as user messages.
 
+
 ---
 
 ## 14. TLS and security architecture
