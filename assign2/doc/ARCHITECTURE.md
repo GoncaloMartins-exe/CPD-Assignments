@@ -656,16 +656,29 @@ The queue has a maximum capacity. If it is full, the oldest message is dropped b
 
 ```mermaid
 flowchart TD
-    U[User message in AI room] --> POST[Room.postUserMessage]
-    POST --> BCAST[Broadcast user message]
-    BCAST --> AFTER[AIRoom.afterUserMessage]
-    AFTER --> VT[Start virtual thread]
-    VT --> LOCK[Acquire aiLock]
-    LOCK --> SNAP[messagesSnapshot]
-    SNAP --> CALL[OllamaClient.generate(prompt, context)]
-    CALL --> BOT[postBotMessage]
-    BOT --> BBCAST[Broadcast Bot message]
-    BBCAST --> UNLOCK[Release aiLock]
+    U["User message in AI room"]
+    POST["Room.postUserMessage"]
+    BCAST["Broadcast user message"]
+    AFTER["AIRoom.afterUserMessage"]
+    VT["Start virtual thread"]
+    LOCK["Acquire aiLock"]
+    SNAP["messagesSnapshot"]
+    CALL["OllamaClient.generate(prompt, context)"]
+    BOT["postBotMessage"]
+    BBCAST["Broadcast Bot message"]
+    UNLOCK["Release aiLock"]
+
+    U --> POST
+    POST --> BCAST
+    BCAST --> AFTER
+    AFTER --> VT
+    VT --> LOCK
+    LOCK --> SNAP
+    SNAP --> CALL
+    CALL --> BOT
+    BOT --> BBCAST
+    BBCAST --> UNLOCK
+
 ```
 
 The `aiLock` ensures that only one AI generation runs at a time per AI room. Without this, fast consecutive user messages could create overlapping AI calls and Bot replies could arrive in confusing order.
