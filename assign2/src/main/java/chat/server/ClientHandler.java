@@ -107,7 +107,12 @@ public class ClientHandler {
                     connection.writeLine("ERR SESSION_EXPIRED Token is invalid or expired");
                 }
 
-                case HELP -> connection.writeLine("OK HELP LOGIN user pass | REGISTER user pass | RESUME token");
+                case HELP -> {
+                    connection.writeLine("OK HELP");
+                    connection.writeLine("LOGIN user pass - Log in the user (user) given a password (pass)");
+                    connection.writeLine("REGISTER user pass - Register a user (user) with a password (password)");
+                    connection.writeLine("RESUME token - Given a token (token), will log in the user automatically");
+                }
 
                 default -> connection.writeLine("ERR NOT_AUTHENTICATED Please LOGIN, REGISTER, or RESUME first");
             }

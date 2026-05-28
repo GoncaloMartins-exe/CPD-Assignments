@@ -102,7 +102,16 @@ public class AuthenticatedCommandRouter {
     }
 
     private boolean help(ClientSession session, ConnectionContext connection, Command command) {
-        connection.writeLine("OK HELP LIST_ROOMS | JOIN room | CREATE_AI_ROOM room | AI | prompt | MSG text | LEAVE | LOGOUT | QUIT");
+        connection.writeLine("OK HELP");
+        connection.writeLine("LIST_ROOMS - List the rooms available in the server");
+        connection.writeLine("JOIN room - Enters a room (room)");
+        connection.writeLine("CREATE_AI_ROOM room | prompt - Creates an AI room (room), where the model will answer to a given prompt (prompt)");
+        connection.writeLine("AI - Generates the AI response when inside an AI room");
+        connection.writeLine("MSG text - Sends a message (text) when inside any room");
+        connection.writeLine("LEAVE - Leaves the current room");
+        connection.writeLine("LOGOUT - Logs out the current user");
+        connection.writeLine("QUIT - Ends the client application");
+
         return true;
     }
 
