@@ -1,13 +1,88 @@
+# =========================
 # Gradle
+# =========================
 .gradle/
 build/
 **/build/
 
-# IntelliJ
+# Gradle wrapper cache
+!gradle/wrapper/gradle-wrapper.jar
+
+# =========================
+# Java
+# =========================
+*.class
+*.log
+hs_err_pid*
+
+# =========================
+# IntelliJ IDEA
+# =========================
 .idea/
 *.iml
+out/
 
-# OS
+# =========================
+# VS Code
+# =========================
+.vscode/
+
+# =========================
+# Eclipse
+# =========================
+.project
+.classpath
+.settings/
+
+# =========================
+# NetBeans
+# =========================
+nbproject/private/
+nbbuild/
+dist/
+nbdist/
+
+# =========================
+# OS files
+# =========================
 .DS_Store
-Thumbs.dbcerts/
+Thumbs.db
+
+# =========================
+# Runtime data
+# =========================
+data/
+certs/
+logs/
+
+# User/session persistence
 data/users.txt
+data/sessions.txt
+
+# =========================
+# Executables
+# =========================
+bin/
+*.exe
+*.out
+
+# =========================
+# Environment / secrets
+# =========================
+.env
+.env.*
+*.key
+*.pem
+*.crt
+
+# =========================
+# Docker
+# =========================
+docker-compose.override.yml
+
+# =========================
+# Temporary files
+# =========================
+*.tmp
+*.swp
+*~

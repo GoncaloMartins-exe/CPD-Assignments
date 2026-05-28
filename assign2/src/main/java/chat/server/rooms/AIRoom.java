@@ -22,10 +22,14 @@ public class AIRoom extends Room {
 
     private void generateBotResponse() {
         aiLock.lock();
+
         try {
             List<Message> context = messagesSnapshot();
             String response = ollamaClient.generate(prompt, context);
             postBotMessage(response);
+        } catch (Exception e) {
+            postBotMessage("I couldn't generate a response right now. Try again later");
+            e.printStackTrace();
         } finally {
             aiLock.unlock();
         }
