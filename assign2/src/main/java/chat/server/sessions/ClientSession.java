@@ -14,6 +14,7 @@ public class ClientSession {
     private final OutboundQueue outboundQueue = new OutboundQueue(Constants.OUTBOUND_QUEUE_CAPACITY);
     private final ReentrantLock lock = new ReentrantLock();
     private volatile boolean isConnected = true;
+    private volatile long disconnectedTimestamp = 0;
 
     private Instant tokenExpiresAt;
     private ConnectionContext connection;
@@ -71,6 +72,7 @@ public class ClientSession {
             lock.unlock();
         }
         this.isConnected = true;
+        this.disconnectedTimestamp = 0;
     }
 
     public void prependMessage(String line) {
@@ -118,9 +120,14 @@ public class ClientSession {
 
     public void markDisconnected() {
         this.isConnected = false;
+        this.disconnectedTimestamp = System.currentTimeMillis();
     }
 
     public boolean isConnected() {
         return isConnected;
+    }
+
+    public long getDisconnectedTimestamp() {
+        return disconnectedTimestamp;
     }
 }
