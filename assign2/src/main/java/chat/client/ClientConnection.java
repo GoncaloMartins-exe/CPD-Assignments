@@ -19,6 +19,10 @@ public class ClientConnection implements AutoCloseable {
         this.out = new PrintWriter(socket.getOutputStream(), true);
     }
 
+    public void setSoTimeout(int timeoutMs) throws java.net.SocketException {
+        this.socket.setSoTimeout(timeoutMs);
+    }
+
     public String readLine() throws IOException {
         return in.readLine();
     }

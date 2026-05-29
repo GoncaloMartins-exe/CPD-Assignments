@@ -65,35 +65,41 @@ public class ClientMain {
     }
 
     private static void receiveLoop(ClientConnection connection) throws IOException {
-        String line;
-        while ((line = connection.readLine()) != null) {
+        try {
+            connection.setSoTimeout(chat.common.Constants.HEARTBEAT_TIMEOUT_MILLIS);
+            String line;
+            while ((line = connection.readLine()) != null) {
 
-            if (line.equals("PING")) {
-                connection.sendLine("PONG");
-                continue;
+                if (line.equals("PING")) {
+                    connection.sendLine("PONG");
+                    continue;
+                }
+
+                if (line.startsWith("OK RESUMED")) {
+                    System.out.println("[client] Reconnected. Session resumed.");
+                    continue;
+                }
+
+                if (line.startsWith("ERR SESSION_EXPIRED")) {
+                    System.out.println("[client] Session expired. Please log in again.");
+                    token = null; // Limpa o token
+                    printHelpBeforeLogin();
+                    continue;
+                }
+
+                if (line.startsWith("OK TOKEN ")) {
+                    token = line.substring("OK TOKEN ".length());
+                }
+
+                System.out.println(line);
             }
 
-            if (line.startsWith("OK RESUMED")) {
-                System.out.println("[client] Reconnected. Session resumed.");
-                continue;
-            }
-
-            if (line.startsWith("ERR SESSION_EXPIRED")) {
-                System.out.println("[client] Session expired. Please log in again.");
-                token = null; // Limpa o token
-                printHelpBeforeLogin();
-                continue;
-            }
-
-            if (line.startsWith("OK TOKEN ")) {
-                token = line.substring("OK TOKEN ".length());
-            }
-
-            System.out.println(line);
+            System.out.println("[client] Connection lost. Reconnecting...");
+            throw new IOException("Connection closed by remote host");
+        } catch (java.net.SocketTimeoutException e){
+            System.out.println("[client] Heartbeat timeout: Server is dead (no PING received). Reconnecting...");
+            throw new IOException("Heartbeat timeout expired", e);
         }
-
-        System.out.println("[client] Connection lost. Reconnecting...");
-        throw new IOException("Connection closed by remote host");
     }
 
     private static void printHelpBeforeLogin() {
