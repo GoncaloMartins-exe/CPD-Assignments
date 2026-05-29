@@ -13,6 +13,7 @@ public class ClientSession {
     private final String token;
     private final OutboundQueue outboundQueue = new OutboundQueue(Constants.OUTBOUND_QUEUE_CAPACITY);
     private final ReentrantLock lock = new ReentrantLock();
+    private volatile boolean isConnected = true;
 
     private Instant tokenExpiresAt;
     private ConnectionContext connection;
@@ -69,6 +70,7 @@ public class ClientSession {
         } finally {
             lock.unlock();
         }
+        this.isConnected = true;
     }
 
     public void prependMessage(String line) {
@@ -112,5 +114,13 @@ public class ClientSession {
 
     public String takeOutgoingMessageWithTimeout(long timeout, java.util.concurrent.TimeUnit unit) throws InterruptedException {
         return outboundQueue.poll(timeout, unit);
+    }
+
+    public void markDisconnected() {
+        this.isConnected = false;
+    }
+
+    public boolean isConnected() {
+        return isConnected;
     }
 }

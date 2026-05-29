@@ -35,13 +35,16 @@ public class ClientHandler {
             if (session != null) {
                 System.out.println("[server] Connection terminated by user: " + session.username());
             }
-        } catch (IOException e) {
-            String username = (session != null) ? session.username() : "Desconhecido";
-            System.out.println("[server] Connection lost with client (" + username + "): " + e.getMessage());
+        } catch (java.net.SocketTimeoutException e) {
+            String username = (session != null) ? session.username() : "Unknown";
+            System.out.println("[server] Heartbeat timeout: Cliente " + username + " did not respond. Turning off...");
+        } catch (java.io.IOException e) {
+            String username = (session != null) ? session.username() : "Unknown";
+            System.out.println("[server] Connection lost with the client (" + username + "): " + e.getMessage());
         } finally {
             if (session != null) {
-                ClientSession finalSession = session;
-                session.currentRoom().ifPresent(room -> room.leave(finalSession));
+                session.markDisconnected();
+                System.out.println("[server] Session of " + session.username() + " stored for recover.");
             }
         }
     }
@@ -196,6 +199,7 @@ public class ClientHandler {
                     }
                     case "QUIT" -> {
                         connection.writeLine("OK BYE");
+                        session.currentRoom().ifPresent(room -> room.leave(session));
                         connection.close();
                         return;
                     }
