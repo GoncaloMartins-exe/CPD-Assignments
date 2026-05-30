@@ -45,6 +45,19 @@ public class ClientMain {
         try {
             String line;
             while ((line = keyboard.readLine()) != null) {
+                // Developer mode
+                if (line.equalsIgnoreCase("TESTS")) {
+                    printTestMenu();
+                    continue; // Não envia para o servidor
+                }
+
+                if (line.toUpperCase().startsWith("TEST_")) {
+                    handleTestCommand(line, currentConnection);
+                    continue; // Não envia para o servidor
+                }
+
+                // End of developer mode
+
                 ClientConnection conn = currentConnection;
 
                 if (conn != null) {
@@ -102,6 +115,45 @@ public class ClientMain {
         }
     }
 
+    private static void handleTestCommand(String command, ClientConnection connection) {
+        String[] parts = command.split(" ");
+        String testName = parts[0].toUpperCase();
+
+        System.out.println("[test] Starting " + testName + "...");
+
+        switch (testName) {
+            case "TEST_FAULT_TOLERANCE" -> {
+                System.out.println("[test] (TODO) Implement random connection drops.");
+            }
+            case "TEST_RECONNECT" -> {
+                System.out.println("[test] Simulating reconnection... disconnecting from the socket locally.");
+                if (connection != null) {
+                    try {
+                        connection.close();
+                    } catch (Exception ignored) {}
+                }
+            }
+            case "TEST_HEARTBEAT" -> {
+                System.out.println("[test] (TODO) Block PONG responses to force server to timeout.");
+            }
+            case "TEST_SLOW_CLIENT" -> {
+                System.out.println("[test] (TODO) Introduce delay in socket read/write.");
+            }
+            case "TEST_CONCURRENT" -> {
+                System.out.println("[test] (TODO) Spawn 10 virtual threads to send messages simultaneously.");
+            }
+            case "TEST_INVALID_TOKEN" -> {
+                System.out.println("[test] Sending fake token to test rejection...");
+                if (connection != null) {
+                    try {
+                        connection.sendLine("RESUME FAKE_EXPIRED_TOKEN_123");
+                    } catch (IOException ignored) {}
+                }
+            }
+            default -> System.out.println("[test] Unknown test command.");
+        }
+    }
+
     private static void printHelpBeforeLogin() {
         System.out.println("Commands:");
         System.out.println("  LOGIN alice alice");
@@ -112,6 +164,18 @@ public class ClientMain {
         System.out.println("  MSG hello everyone");
         System.out.println("  CREATE_AI_ROOM AI doodle | Summarize availability and suggest a meeting time");
         System.out.println("  QUIT");
+    }
+
+    private static void printTestMenu() {
+        System.out.println("\n=== DEVELOPER TEST MENU ===");
+        System.out.println("Available test commands:");
+        System.out.println("  TEST_FAULT_TOLERANCE   - Simulate general network instability");
+        System.out.println("  TEST_RECONNECT         - Force drop connection and verify auto-reconnect");
+        System.out.println("  TEST_HEARTBEAT         - Stop answering PINGs to trigger server timeout");
+        System.out.println("  TEST_SLOW_CLIENT       - Simulate a client that reads/writes very slowly");
+        System.out.println("  TEST_CONCURRENT        - Blast the server with simultaneous messages");
+        System.out.println("  TEST_INVALID_TOKEN     - Try to RESUME with a fake/expired token");
+        System.out.println("===========================\n");
     }
 
     private static void sleepQuietly(long millis) {
