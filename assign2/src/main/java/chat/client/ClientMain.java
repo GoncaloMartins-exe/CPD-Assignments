@@ -13,6 +13,8 @@ public class ClientMain {
     private static volatile boolean ignorePings = false;
     private static volatile boolean slowMode = false;
 
+    private static volatile boolean quitRequested = false;
+
     public static void main(String[] args) throws IOException {
         String host = args.length > 0 ? args[0] : "localhost";
         int port = args.length > 1 ? Integer.parseInt(args[1]) : Constants.DEFAULT_PORT;
@@ -38,6 +40,9 @@ public class ClientMain {
                 receiveLoop(connection);
 
             } catch (Exception e) {
+                if (quitRequested) {
+                    System.exit(0);
+                }
                 System.out.println("[client] Server unavailable. Retrying...");
                 sleepQuietly(2000);
             }
@@ -72,7 +77,7 @@ public class ClientMain {
                 }
 
                 if (line.equalsIgnoreCase("QUIT")) {
-                    System.exit(0);
+                    quitRequested = true;
                 }
             }
         } catch (IOException e) {
@@ -117,6 +122,10 @@ public class ClientMain {
                 }
 
                 System.out.println(line);
+            }
+
+            if (quitRequested) {
+                System.exit(0);
             }
 
             System.out.println("[client] Connection lost. Reconnecting...");
