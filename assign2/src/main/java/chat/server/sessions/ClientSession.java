@@ -71,6 +71,11 @@ public class ClientSession {
         } finally {
             lock.unlock();
         }
+
+        if (!this.isConnected) {
+            this.outboundQueue.offer("[Server] --- You're back online!");
+        }
+
         this.isConnected = true;
         this.disconnectedTimestamp = 0;
     }
@@ -124,6 +129,7 @@ public class ClientSession {
     public void markDisconnected() {
         this.isConnected = false;
         this.disconnectedTimestamp = System.currentTimeMillis();
+        this.outboundQueue.offer("[Server] --- You're offline!");
     }
 
     public boolean isConnected() {
