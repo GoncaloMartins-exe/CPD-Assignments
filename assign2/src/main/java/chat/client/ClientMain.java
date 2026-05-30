@@ -123,7 +123,19 @@ public class ClientMain {
 
         switch (testName) {
             case "TEST_FAULT_TOLERANCE" -> {
-                System.out.println("[test] (TODO) Implement random connection drops.");
+                System.out.println("[test] Simulating network instability with random disconnects...");
+                Thread.startVirtualThread(() -> {
+                    for (int i = 1; i <= 3; i++) {
+                        sleepQuietly(2000 + (long) (Math.random() * 3000));
+                        System.out.println("[test] Triggering fault " + i + "/3...");
+                        if (currentConnection != null) {
+                            try {
+                                currentConnection.close();
+                            } catch (Exception ignored) {}
+                        }
+                    }
+                    System.out.println("[test] Fault tolerance simulation completed.");
+                });
             }
             case "TEST_RECONNECT" -> {
                 System.out.println("[test] Simulating reconnection... disconnecting from the socket locally.");
