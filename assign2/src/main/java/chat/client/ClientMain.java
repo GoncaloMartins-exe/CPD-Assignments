@@ -10,6 +10,9 @@ public class ClientMain {
     private static volatile String token;
     private static volatile ClientConnection currentConnection;
 
+    private static volatile boolean ignorePings = false;
+    private static volatile boolean slowMode = false;
+
     public static void main(String[] args) throws IOException {
         String host = args.length > 0 ? args[0] : "localhost";
         int port = args.length > 1 ? Integer.parseInt(args[1]) : Constants.DEFAULT_PORT;
@@ -79,12 +82,16 @@ public class ClientMain {
 
     private static void receiveLoop(ClientConnection connection) throws IOException {
         try {
-            connection.setSoTimeout(chat.common.Constants.HEARTBEAT_TIMEOUT_MILLIS);
+            boolean authenticated = (token != null);
+            if (authenticated) {
+                connection.setSoTimeout(Constants.HEARTBEAT_TIMEOUT_MILLIS);
+            }
+
             String line;
             while ((line = connection.readLine()) != null) {
 
                 if (line.equals("PING")) {
-                    connection.sendLine("PONG");
+                    if (!ignorePings) connection.sendLine("PONG");
                     continue;
                 }
 
@@ -102,6 +109,7 @@ public class ClientMain {
 
                 if (line.startsWith("OK TOKEN ")) {
                     token = line.substring("OK TOKEN ".length());
+                    connection.setSoTimeout(Constants.HEARTBEAT_TIMEOUT_MILLIS);
                 }
 
                 System.out.println(line);
