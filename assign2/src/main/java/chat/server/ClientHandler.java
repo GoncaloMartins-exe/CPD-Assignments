@@ -135,7 +135,7 @@ public class ClientHandler {
                     }
 
                     if (message == null) {
-                        System.out.println("[server] PING ...");
+                        System.out.println("[server] PING to " + session.username() + "...");
                         connection.writeLine("PING");
                     } else {
                         connection.writeLine(message);

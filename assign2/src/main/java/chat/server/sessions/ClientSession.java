@@ -107,6 +107,9 @@ public class ClientSession {
     }
 
     public void send(String line) {
+        if (!isConnected) {
+            System.out.println("[server] " + username + " is offline. Storing the message in the buffer...");
+        }
         outboundQueue.offer(line);
     }
 
