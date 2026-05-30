@@ -90,6 +90,10 @@ public class ClientMain {
             String line;
             while ((line = connection.readLine()) != null) {
 
+                if (slowMode) {
+                    sleepQuietly(3000);
+                }
+
                 if (line.equals("PING")) {
                     if (!ignorePings) connection.sendLine("PONG");
                     continue;
@@ -163,7 +167,8 @@ public class ClientMain {
                 });
             }
             case "TEST_SLOW_CLIENT" -> {
-                System.out.println("[test] (TODO) Introduce delay in socket read/write.");
+                slowMode = !slowMode;
+                System.out.println("[test] Slow client mode is now " + (slowMode ? "ENABLED (3s delay)" : "DISABLED"));
             }
             case "TEST_CONCURRENT" -> {
                 System.out.println("[test] (TODO) Spawn 10 virtual threads to send messages simultaneously.");
