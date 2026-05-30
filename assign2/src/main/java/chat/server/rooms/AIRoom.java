@@ -18,11 +18,6 @@ public class AIRoom extends Room {
         this.ollamaClient = ollamaClient;
     }
 
-    @Override
-    protected void afterUserMessage(Message message) {
-        triggerAI();
-    }
-
     public void triggerAI() {
         Thread.startVirtualThread(this::generateBotResponse);
     }
