@@ -24,7 +24,7 @@ public class AIRoom extends Room {
         aiLock.lock();
 
         try {
-            List<Message> context = messagesSnapshot();
+            List<Message> context = recentMessagesSnapshot(10);
             String response = ollamaClient.generate(prompt, context);
             postBotMessage(response);
         } catch (Exception e) {

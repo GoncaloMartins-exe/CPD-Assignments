@@ -81,6 +81,18 @@ public abstract class Room {
         }
     }
 
+    protected List<Message> recentMessagesSnapshot(int limit) {
+        lock.lock();
+        try {
+            int size = messages.size();
+            int fromIndex = Math.max(0, size - limit);
+
+            return new ArrayList<>(messages.subList(fromIndex, size));
+        } finally {
+            lock.unlock();
+        }
+    }
+
     private void addAndBroadcast(Message message) {
         List<ClientSession> recipients;
 
