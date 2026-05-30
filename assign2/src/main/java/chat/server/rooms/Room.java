@@ -56,6 +56,7 @@ public abstract class Room {
         }
 
         if (removed) {
+            session.clearCurrentRoom(this);
             broadcastSystem(session.username() + " leaves the room");
         }
     }
@@ -75,6 +76,17 @@ public abstract class Room {
         lock.lock();
         try {
             return new ArrayList<>(messages);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    protected List<Message> recentMessagesSnapshot(int limit) {
+        lock.lock();
+        try {
+            int size = messages.size();
+            int fromIndex = Math.max(0, size - limit);
+            return new ArrayList<>(messages.subList(fromIndex, size));
         } finally {
             lock.unlock();
         }

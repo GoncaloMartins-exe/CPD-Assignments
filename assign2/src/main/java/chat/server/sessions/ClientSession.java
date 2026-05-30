@@ -59,7 +59,8 @@ public class ClientSession {
             if (this.connection != null) {
                 try {
                     this.connection.close();
-                } catch (Exception ignored) {}
+                } catch (Exception ignored) {
+                }
             }
 
             if (this.writerThread != null) {
@@ -106,6 +107,17 @@ public class ClientSession {
         lock.lock();
         try {
             this.currentRoom = room;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    public void clearCurrentRoom(Room room) {
+        lock.lock();
+        try {
+            if (this.currentRoom == room) {
+                this.currentRoom = null;
+            }
         } finally {
             lock.unlock();
         }

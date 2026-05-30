@@ -16,25 +16,20 @@ public class ChatServer {
     private final RoomManager roomManager = new RoomManager(new OllamaClient("http://localhost:11434"));
 
     public ChatServer() {
-        // Cria o agendador em background
-        java.util.concurrent.ScheduledExecutorService cleanupExecutor =
-                java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
-                    Thread t = new Thread(r, "SessionCleanupTask");
-                    t.setDaemon(true); // Esta thread não vai afetar o servidor ao fechar
-                    return t;
-                });
+        Thread.startVirtualThread(this::sessionCleanupLoop);
+    }
 
-        // Executa a limpeza do SessionManager a cada 30 segundos
-        cleanupExecutor.scheduleAtFixedRate(
-                () -> {
-                    try {
-                        sessionManager.cleanupExpiredSessions();
-                    } catch (Exception e) {
-                        System.err.println("[server] Erro ao limpar sessões: " + e.getMessage());
-                    }
-                },
-                30, 30, java.util.concurrent.TimeUnit.SECONDS
-        );
+    private void sessionCleanupLoop() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                Thread.sleep(30_000);
+                sessionManager.cleanupExpiredSessions();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (Exception e) {
+                System.err.println("[server] Error during session cleanup: " + e.getMessage());
+            }
+        }
     }
 
     public AuthService authService() {

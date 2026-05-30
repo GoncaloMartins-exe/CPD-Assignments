@@ -29,7 +29,7 @@ public class SessionManager {
 
         ClientSession value = session.get();
         if (tokenService.isExpired(value.tokenExpiresAt())) {
-            sessionsByToken.remove(token);
+            invalidate(token);
             return Optional.empty();
         }
 
@@ -37,32 +37,36 @@ public class SessionManager {
         return Optional.of(value);
     }
 
-    public void cleanupExpiredSessions() {
-        long now = System.currentTimeMillis();
-        // TTL segundos para milissegundos
-        long maxIdleMillis = chat.common.Constants.TOKEN_TTL_SECONDS * 1000;
-
-        // 1. Tiramos uma "fotografia" de todos os tokens atuais (thread-safe)
-        for (String token : sessionsByToken.keysSnapshot()) {
-
-            // 2. Vamos buscar a sessão correspondente a este token
-            sessionsByToken.get(token).ifPresent(session -> {
-
-                // 3. Verificamos se está offline há demasiado tempo
-                if (!session.isConnected() && session.getDisconnectedTimestamp() > 0) {
-                    long idleTime = now - session.getDisconnectedTimestamp();
-
-                    if (idleTime > maxIdleMillis) {
-                        System.out.println("[server] Session expired and removed due to inactivity: " + session.username());
-
-                        // Garante que a sessão fantasma sai da sala
-                        session.currentRoom().ifPresent(room -> room.leave(session));
-
-                        // 4. Removemos definitivamente a sessão do SafeMap
-                        sessionsByToken.remove(token);
-                    }
+    public void invalidate(String token) {
+        sessionsByToken.remove(token).ifPresent(session -> {
+            session.currentRoom().ifPresent(room -> room.leave(session));
+            session.connection().ifPresent(connection -> {
+                try {
+                    connection.close();
+                } catch (Exception ignored) {
                 }
             });
+        });
+    }
+
+    public boolean containsToken(String token) {
+        return sessionsByToken.get(token).isPresent();
+    }
+
+    public void cleanupExpiredSessions() {
+        long now = System.currentTimeMillis();
+        long maxIdleMillis = chat.common.Constants.TOKEN_TTL_SECONDS * 1000;
+
+        for (ClientSession session : sessionsByToken.valuesSnapshot()) {
+            boolean tokenExpired = tokenService.isExpired(session.tokenExpiresAt());
+            boolean disconnectedExpired = !session.isConnected()
+                    && session.getDisconnectedTimestamp() > 0
+                    && now - session.getDisconnectedTimestamp() > maxIdleMillis;
+
+            if (tokenExpired || disconnectedExpired) {
+                System.out.println("[server] Session expired and removed: " + session.username());
+                invalidate(session.token());
+            }
         }
     }
 }

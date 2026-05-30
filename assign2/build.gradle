@@ -5,10 +5,9 @@ plugins {
 group = 'chat'
 version = '0.1.0'
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+def javaVersion = JavaVersion.current()
+if (!javaVersion.isCompatibleWith(JavaVersion.VERSION_21)) {
+    throw new GradleException("Java 21 or newer is required. Current Gradle JVM is ${System.getProperty('java.version')}.")
 }
 
 application {
@@ -59,4 +58,17 @@ tasks.register('printRunHelp') {
         println 'Open multiple terminals and run one server plus several clients.'
         println ''
     }
+}
+
+tasks.register('runScenario', JavaExec) {
+    group = 'verification'
+    description = 'Runs scripted scenario checks. Usage: gradle runScenario -Pscenario=reconnect -Phost=localhost -Pport=12345'
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'chat.tests.ScenarioChecks'
+    args = [
+        project.findProperty('scenario') ?: 'reconnect',
+        project.findProperty('host') ?: 'localhost',
+        project.findProperty('port') ?: '12345'
+    ]
 }

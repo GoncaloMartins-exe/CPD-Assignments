@@ -10,3 +10,7 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Runtime generated files
+certs/
+data/users.txt

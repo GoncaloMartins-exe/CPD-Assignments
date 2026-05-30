@@ -20,12 +20,7 @@ public class RoomManager {
     }
 
     public boolean createAIRoom(String name, String prompt) {
-        if (rooms.containsKey(name)) {
-            return false;
-        }
-
-        rooms.put(name, new AIRoom(name, prompt, ollamaClient));
-        return true;
+        return rooms.putIfAbsent(name, new AIRoom(name, prompt, ollamaClient)).isEmpty();
     }
 
     public List<String> listRoomNames() {
