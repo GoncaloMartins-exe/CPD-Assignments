@@ -154,7 +154,13 @@ public class ClientMain {
                 }
             }
             case "TEST_HEARTBEAT" -> {
-                System.out.println("[test] (TODO) Block PONG responses to force server to timeout.");
+                System.out.println("[test] Ignoring PONG responses for 45 seconds to force server timeout...");
+                ignorePings = true;
+                Thread.startVirtualThread(() -> {
+                    sleepQuietly(45000);
+                    ignorePings = false;
+                    System.out.println("[test] Resuming normal PONG responses.");
+                });
             }
             case "TEST_SLOW_CLIENT" -> {
                 System.out.println("[test] (TODO) Introduce delay in socket read/write.");
