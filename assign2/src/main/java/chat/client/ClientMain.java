@@ -171,7 +171,17 @@ public class ClientMain {
                 System.out.println("[test] Slow client mode is now " + (slowMode ? "ENABLED (3s delay)" : "DISABLED"));
             }
             case "TEST_CONCURRENT" -> {
-                System.out.println("[test] (TODO) Spawn 10 virtual threads to send messages simultaneously.");
+                System.out.println("[test] Spawning 20 virtual threads to send simultaneous messages...");
+                for (int i = 1; i <= 20; i++) {
+                    final int msgId = i;
+                    Thread.startVirtualThread(() -> {
+                        if (currentConnection != null) {
+                            try {
+                                currentConnection.sendLine("MSG [Concurrent Test] Payload ID: " + msgId);
+                            } catch (Exception ignored) {}
+                        }
+                    });
+                }
             }
             case "TEST_INVALID_TOKEN" -> {
                 System.out.println("[test] Sending fake token to test rejection...");
