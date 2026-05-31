@@ -1,104 +1,86 @@
-# Architecture
+# Architecture and Distributed Systems Design
 
-This document explains the architecture of the CPD distributed chat system. It focuses on the design choices that matter for the assignment: client/server distribution, secure communication, virtual-thread concurrency, lock-based synchronization, room broadcast, slow-client isolation, fault tolerance, session recovery, and AI rooms.
+This document explains the architecture of the CPD Assignment 2 chat system. It focuses on the distributed-computing aspects: client/server communication, secure sockets, thread architecture, shared-state synchronization, room broadcasting, fault tolerance, session recovery, and slow-client isolation.
 
-The main idea of the system is:
+## 1. Architectural idea
+
+The project is a distributed chat system with one server process and multiple client processes.
+
+The most important design idea is:
 
 ```text
-A TCP/TLS socket is only the current communication channel.
-A ClientSession is the persistent user state.
-A Room is shared chat state.
-An OutboundQueue decouples room broadcast from slow socket writes.
+A socket is temporary.
+A ClientSession is the real user state.
 ```
 
----
-
-## 1. Distributed system overview
-
-The system is distributed across one server process and multiple client processes. Clients never send messages directly to each other. Every command and every chat message goes through the server.
+A TCP/TLS connection can break and be replaced. The user state should remain in the server, inside a `ClientSession`, so that a reconnecting client can resume using a token.
 
 ```mermaid
 flowchart LR
-    subgraph ClientA[Client process: Alice]
-        AMain[ClientMain]
-        AConn[ClientConnection / SSLSocket]
-        AMain --- AConn
-    end
+    C1[Client process] <-->|TLS over TCP| S[Server process]
+    C2[Client process] <-->|TLS over TCP| S
+    C3[Client process] <-->|TLS over TCP| S
 
-    subgraph ClientB[Client process: Bob]
-        BMain[ClientMain]
-        BConn[ClientConnection / SSLSocket]
-        BMain --- BConn
-    end
-
-    subgraph Server[Server process]
-        ServerMain[ServerMain / SSLServerSocket]
-        HandlerA[ClientHandler for Alice]
-        HandlerB[ClientHandler for Bob]
-        ChatServer[ChatServer shared services]
-        Sessions[SessionManager]
-        Rooms[RoomManager]
-        Room[Room: Library]
-    end
-
-    AConn <-->|TLS over TCP<br/>line protocol| HandlerA
-    BConn <-->|TLS over TCP<br/>line protocol| HandlerB
-
-    ServerMain --> HandlerA
-    ServerMain --> HandlerB
-    HandlerA --> ChatServer
-    HandlerB --> ChatServer
-    ChatServer --> Sessions
-    ChatServer --> Rooms
-    Rooms --> Room
+    S --> AUTH[Authentication]
+    S --> SESS[Session management]
+    S --> ROOMS[Room management]
+    S --> AI[AI room / Ollama integration]
 ```
 
-The server owns the authoritative state:
-
-| State | Owner |
-|---|---|
-| Registered users | `UserStore` |
-| Active sessions | `SessionManager` |
-| Chat rooms | `RoomManager` |
-| Room members and message history | `Room` |
-| Current user connection and outgoing queue | `ClientSession` |
-
-The clients are relatively simple. They connect, authenticate, send commands, receive messages, and reconnect with a token if the connection breaks.
-
----
-
-## 2. Line-based protocol
-
-The application protocol is text-based. Each client command is sent as one line over the TLS socket.
+The protocol is line-based. Each command or response is one text line transported through a TLS socket.
 
 Examples:
 
 ```text
-REGISTER john secret
 LOGIN alice alice
-RESUME <token>
-LIST_ROOMS
 JOIN Library
 MSG Hello everyone
-CREATE_AI_ROOM Planning | summarize meeting availability
-AI
-LEAVE
-LOGOUT
-QUIT
+RESUME <token>
+CREATE_AI_ROOM AI doodle | Summarize availability
 ```
 
-Server responses also use one line at a time:
+---
 
-```text
-OK WELCOME
-OK TOKEN <token>
-OK JOINED Library
-OK ROOMS General,Library
-MSG Library Alice: Hello everyone
-ERR ROOM_REQUIRED Join a room first
+## 2. Main package responsibilities
+
+```mermaid
+flowchart TB
+    CLIENT[chat.client] --> COMMON[chat.common]
+    SERVER[chat.server] --> COMMON
+    SERVER --> AUTH[chat.server.auth]
+    SERVER --> SESS[chat.server.sessions]
+    SERVER --> ROOMS[chat.server.rooms]
+    SERVER --> PROTO[chat.server.protocol]
+    SERVER --> CMDS[chat.server.commands]
+    SERVER --> SAFE[chat.server.safeStorage]
+    ROOMS --> AI[chat.server.ai]
+
+    CLIENT_LABEL[Client connection, keyboard input thread, receive/reconnect loop] -.-> CLIENT
+    COMMON_LABEL[Constants and TLS setup] -.-> COMMON
+    SERVER_LABEL[Server startup and connection lifecycle] -.-> SERVER
+    AUTH_LABEL[Users, passwords, registration, tokens] -.-> AUTH
+    SESS_LABEL[Persistent user sessions and outbound queues] -.-> SESS
+    ROOMS_LABEL[Rooms, room history, broadcast, AI rooms] -.-> ROOMS
+    PROTO_LABEL[Line parser and command enum] -.-> PROTO
+    CMDS_LABEL[Authenticated command router] -.-> CMDS
+    SAFE_LABEL[Lock-based wrappers around normal collections] -.-> SAFE
 ```
 
-The protocol is intentionally simple because the assignment is mainly about distributed-system behavior, concurrency, synchronization, secure communication, and fault tolerance.
+### Main packages
+
+| Package | Purpose |
+|---|---|
+| `chat.client` | Client program, TLS client connection, keyboard input, server receiver loop, reconnect helper. |
+| `chat.common` | Shared constants such as default port, queue size, TLS version, cipher suites, keystore paths. |
+| `chat.common.security` | TLS setup through `TlsConfig`. |
+| `chat.server` | Server startup, accepted connection handling, and central server service container. |
+| `chat.server.auth` | Login, registration, user persistence, password hashing, token generation. |
+| `chat.server.sessions` | Persistent user sessions, reconnect state, outbound queues. |
+| `chat.server.rooms` | Room management, broadcast, message history, normal rooms, AI rooms. |
+| `chat.server.ai` | Local LLM/Ollama integration wrapper using Java SE HttpClient. |
+| `chat.server.protocol` | Command parser, command enum, protocol objects. |
+| `chat.server.commands` | Authenticated command routing. |
+| `chat.server.safeStorage` | Lock-based wrappers for normal Java collections. |
 
 ---
 
@@ -112,18 +94,16 @@ classDiagram
         +main(args)
         starts SSLServerSocket
         accepts clients
-        starts ClientHandler virtual threads
+        starts virtual threads
     }
 
     class ChatServer {
-        -AuthService authService
-        -UserStore userStore
         -TokenService tokenService
+        -UserStore userStore
+        -AuthService authService
         -SessionManager sessionManager
         -RoomManager roomManager
-        +authService()
-        +sessionManager()
-        +roomManager()
+        +sessionCleanupLoop()
     }
 
     class ClientHandler {
@@ -149,8 +129,30 @@ classDiagram
     class TlsConfig {
         +serverSocketFactory(...)
         +clientSocketFactory(...)
-        +configureServerSocket(...)
-        +configureClientSocket(...)
+        +configureServerSocket(SSLServerSocket)
+        +configureClientSocket(SSLSocket)
+    }
+
+    class ClientMain {
+        +main(args)
+        -inputLoop(...)
+        -receiveLoop(ClientConnection)
+    }
+
+    class Reconnector {
+        -host
+        -port
+        -SSLSocketFactory socketFactory
+        +connect()
+    }
+
+    class ClientConnection {
+        -SSLSocket socket
+        -BufferedReader in
+        -PrintWriter out
+        +readLine()
+        +sendLine(String)
+        +close()
     }
 
     class AuthService {
@@ -165,13 +167,6 @@ classDiagram
         +verifyPassword(username,password)
     }
 
-    class UserRecord {
-        username
-        iterations
-        salt
-        passwordHash
-    }
-
     class TokenService {
         +createToken()
         +expiryTime()
@@ -180,7 +175,6 @@ classDiagram
 
     class SessionManager {
         -SafeMap sessionsByToken
-        -TokenService tokenService
         +createSession(username)
         +resume(token)
         +invalidate(token)
@@ -188,21 +182,22 @@ classDiagram
     }
 
     class ClientSession {
-        -String username
-        -String token
-        -Instant tokenExpiresAt
+        -username
+        -token
+        -tokenExpiresAt
         -ConnectionContext connection
         -Room currentRoom
         -OutboundQueue outboundQueue
         -Thread writerThread
-        +bindConnection(...)
+        -boolean isConnected
+        -long disconnectedTimestamp
+        +bindConnection(ConnectionContext, Thread)
         +markDisconnected()
+        +isConnected()
+        +getDisconnectedTimestamp()
         +send(String)
-        +prependMessage(String)
         +takeOutgoingMessageWithTimeout(...)
         +currentRoom()
-        +setCurrentRoom(Room)
-        +clearCurrentRoom(Room)
     }
 
     class OutboundQueue {
@@ -211,14 +206,61 @@ classDiagram
         -Condition notEmpty
         +offer(String)
         +offerFirst(String)
+        +take()
         +poll(timeout, unit)
     }
 
+    class RoomManager {
+        -SafeMap rooms
+        -OllamaClient ollamaClient
+        +getOrCreateNormalRoom(name)
+        +createAIRoom(name,prompt)
+        +listRoomNames()
+    }
+
+    class Room {
+        <<abstract>>
+        -String name
+        -List messages
+        -Set members
+        -ReentrantLock lock
+        +join(ClientSession)
+        +leave(ClientSession)
+        +postUserMessage(ClientSession,String)
+        #postBotMessage(String)
+        #messagesSnapshot()
+        -addAndBroadcast(Message)
+    }
+
+    class NormalRoom
+    class AIRoom {
+        -prompt
+        -OllamaClient ollamaClient
+        -ReentrantLock aiLock
+        #afterUserMessage(Message)
+        -generateBotResponse()
+    }
+
+    class Message {
+        <<record>>
+        +author
+        +text
+        +timestamp
+        +format(roomName)
+        +asContextLine()
+    }
+
+    class OllamaClient {
+        -endpoint
+        +generate(prompt, context)
+    }
+
     class ProtocolParser {
-        +parse(String)
+        +parse(line)
     }
 
     class Command {
+        <<record>>
         +name
         +args
         +rawTail
@@ -240,6 +282,7 @@ classDiagram
         LOGOUT
         QUIT
         PONG
+        UNKNOWN
     }
 
     class AuthenticatedCommandRouter {
@@ -247,264 +290,187 @@ classDiagram
         +dispatch(session, connection, command)
     }
 
-    class RoomManager {
-        -SafeMap rooms
-        -OllamaClient ollamaClient
-        +getOrCreateNormalRoom(name)
-        +createAIRoom(name,prompt)
-        +listRoomNames()
-    }
+    class SafeMap
+    class SafeList
+    class SafeSet
 
-    class Room {
-        -String name
-        -List messages
-        -Set members
-        -ReentrantLock lock
-        +join(ClientSession)
-        +leave(ClientSession)
-        +postUserMessage(...)
-        #postBotMessage(String)
-        #messagesSnapshot()
-        -addAndBroadcast(Message)
-    }
-
-    class NormalRoom
-
-    class AIRoom {
-        -String prompt
-        -OllamaClient ollamaClient
-        -ReentrantLock aiLock
-        +triggerAI()
-        #afterUserMessage(Message)
-        -generateBotResponse()
-    }
-
-    class Message {
-        +author
-        +text
-        +timestamp
-        +format(roomName)
-        +asContextLine()
-    }
-
-    class OllamaClient {
-        +generate(prompt, context)
-    }
-
-    class ClientMain {
-        +main(args)
-        -inputLoop(...)
-        -receiveLoop(...)
-    }
-
-    class Reconnector {
-        -host
-        -port
-        -SSLSocketFactory socketFactory
-        +connect()
-    }
-
-    class ClientConnection {
-        -SSLSocket socket
-        -BufferedReader in
-        -PrintWriter out
-        +readLine()
-        +sendLine(String)
-        +close()
-    }
-
-    class SafeMap {
-        -HashMap map
-        -ReentrantReadWriteLock lock
-        +get(key)
-        +put(key,value)
-        +putIfAbsent(key,value)
-        +computeIfAbsent(key,supplier)
-        +keysSnapshot()
-        +valuesSnapshot()
-        +remove(key)
-    }
-
+    ServerMain --> TlsConfig
     ServerMain --> ChatServer
     ServerMain --> ClientHandler
-    ServerMain --> TlsConfig
+    ServerMain --> ConnectionContext
+
+    ChatServer *-- AuthService
+    ChatServer *-- UserStore
+    ChatServer *-- TokenService
+    ChatServer *-- SessionManager
+    ChatServer *-- RoomManager
+
     ClientHandler --> ConnectionContext
     ClientHandler --> ProtocolParser
     ClientHandler --> AuthenticatedCommandRouter
     ClientHandler --> ClientSession
-    ChatServer --> AuthService
-    ChatServer --> UserStore
-    ChatServer --> TokenService
-    ChatServer --> SessionManager
-    ChatServer --> RoomManager
+
     AuthService --> UserStore
     UserStore --> SafeMap
-    UserStore --> UserRecord
-    SessionManager --> TokenService
-    SessionManager --> ClientSession
     SessionManager --> SafeMap
-    ClientSession --> ConnectionContext
+    SessionManager --> ClientSession
+    SessionManager --> TokenService
     ClientSession --> OutboundQueue
     ClientSession --> Room
-    AuthenticatedCommandRouter --> Command
-    AuthenticatedCommandRouter --> RoomManager
-    AuthenticatedCommandRouter --> ClientSession
-    ProtocolParser --> Command
-    Command --> CommandType
+    ClientSession --> ConnectionContext
+
     RoomManager --> SafeMap
     RoomManager --> Room
+    RoomManager --> OllamaClient
     Room <|-- NormalRoom
     Room <|-- AIRoom
     Room --> Message
     Room --> ClientSession
     AIRoom --> OllamaClient
+
+    ProtocolParser --> Command
+    Command --> CommandType
+    AuthenticatedCommandRouter --> Command
+    AuthenticatedCommandRouter --> RoomManager
+    AuthenticatedCommandRouter --> ClientSession
+
     ClientMain --> Reconnector
+    ClientMain --> ClientConnection
+    Reconnector --> TlsConfig
     Reconnector --> ClientConnection
     ClientConnection --> TlsConfig
 ```
 
 ---
 
-## 4. Class responsibilities
+## 4. Class purpose table
 
-| Class | Main responsibility |
-|---|---|
-| `ServerMain` | Starts the server, creates the secure server socket, accepts clients, and starts one virtual thread per client connection. |
-| `ChatServer` | Central container for shared server services. All clients use the same authentication, session, and room managers. |
-| `ClientHandler` | Handles one client connection. It authenticates or resumes a user, starts the writer thread, reads commands, and dispatches them. |
-| `ConnectionContext` | Server-side socket wrapper around input/output streams. It hides raw socket handling. |
-| `TlsConfig` | Loads keystores/truststores and configures TLS protocol/cipher suites. |
-| `AuthService` | High-level login/register service. Delegates storage and password checks to `UserStore`. |
-| `UserStore` | Persistent user database. Stores PBKDF2 password hashes, not plaintext passwords. |
-| `TokenService` | Generates secure random tokens and expiry times. |
-| `SessionManager` | Stores active sessions by token. Supports session creation, resume, invalidation, and cleanup. |
-| `ClientSession` | Persistent user state: username, token, current room, active connection, writer thread, and outbound queue. |
-| `OutboundQueue` | Bounded lock-based queue used by writer threads to send messages to clients. |
-| `ProtocolParser` | Converts raw protocol lines into `Command` objects. |
-| `AuthenticatedCommandRouter` | Executes commands after login/resume. Keeps command logic out of `ClientHandler`. |
-| `RoomManager` | Stores rooms and creates normal/AI rooms. |
-| `Room` | Base room state and behavior: members, history, join/leave, broadcast. |
-| `NormalRoom` | Standard chat room with base `Room` behavior. |
-| `AIRoom` | Room subclass that generates Bot responses using Ollama. |
-| `Message` | Represents one message in the room timeline. |
-| `OllamaClient` | Isolates the HTTP call to local Ollama. |
-| `ClientMain` | Client entry point. Manages reconnect/receive loop and keyboard input thread. |
-| `ClientConnection` | Client-side TLS socket wrapper. |
-| `Reconnector` | Creates new `ClientConnection` objects after initial connection or reconnect. |
-| `SafeMap` | Custom lock-based wrapper around `HashMap`, used instead of concurrent collections. |
-
----
-
-## 5. Server program flow
-
-```mermaid
-flowchart TD
-    A[ServerMain.main] --> B[Create ChatServer]
-    B --> C[Create ClientHandler]
-    C --> D[TlsConfig.serverSocketFactory]
-    D --> E[Create SSLServerSocket]
-    E --> F[Configure TLSv1.3 and cipher suites]
-    F --> G[serverSocket.accept]
-    G --> H[Client connects]
-    H --> I[Thread.startVirtualThread]
-    I --> J[ClientHandler.handle(socket)]
-    G --> G
-```
-
-`ServerMain` only performs startup and client acceptance. Once a socket is accepted, the actual client lifecycle belongs to `ClientHandler`.
-
-The important point is that `ChatServer` is created once and shared. This means every client handler uses the same user store, session store, and room store.
+| Class | Role | Wrapper? | Main responsibility |
+|---|---:|---:|---|
+| `ServerMain` | Server entry point | No | Opens the TLS server socket and starts a virtual thread per accepted client. |
+| `ChatServer` | Service container | No | Owns shared server services and starts the virtual cleanup loop for expired disconnected sessions. |
+| `ClientHandler` | Per-connection server controller | No | Handles one client connection: authenticate/resume, start writer thread, read commands. |
+| `ConnectionContext` | Socket I/O abstraction | Yes | Wraps a server-side socket with line-based `readLine` and `writeLine`. |
+| `ClientMain` | Client entry point | No | Starts the client, keyboard input thread, receiver loop, reconnect loop. |
+| `ClientConnection` | Client socket wrapper | Yes | Wraps `SSLSocket` with line-based reading/writing. |
+| `Reconnector` | Client connection factory | Yes-ish | Holds host/port/TLS factory and creates new `ClientConnection` objects. |
+| `TlsConfig` | TLS factory/config helper | Yes-ish | Loads keystore/truststore and configures TLS protocol, cipher suites, hostname verification. |
+| `Constants` | Configuration | No | Stores default port, token TTL, heartbeat timing, TLS config, keystore paths. |
+| `AuthService` | Auth logic | No | Login/register service using `UserStore`. |
+| `UserStore` | User repository | No | Loads, stores, registers, verifies users with PBKDF2 hashes. |
+| `UserRecord` | Data record | No | One persisted user: username, iterations, salt, hash. |
+| `AuthResult` | Data record | No | Success/failure result for auth operations. |
+| `TokenService` | Token service | No | Creates random tokens and checks expiry. |
+| `SessionManager` | Session repository | No | Maps tokens to `ClientSession`, resumes, invalidates, and cleans expired disconnected sessions. |
+| `ClientSession` | User-state object | No | Stores identity, token, current room, connection, writer thread, outbound queue, and disconnected/recoverable state. |
+| `OutboundQueue` | Queue wrapper | Yes | Lock-based queue used by writer threads. |
+| `RoomManager` | Room repository/factory | No | Stores all rooms and creates normal/AI rooms. |
+| `Room` | Base room | No | Owns members, history, joining/leaving, message broadcast. |
+| `NormalRoom` | Simple room | No | Normal chat room; inherits base room behavior. |
+| `AIRoom` | AI room | No | Starts AI virtual thread after user message and posts Bot response. |
+| `Message` | Data record | No | Represents room message and formats protocol output. |
+| `OllamaClient` | External AI wrapper | Yes | Encapsulates the local Ollama HTTP call using Java SE `HttpClient`. |
+| `ProtocolParser` | Parser | No | Converts raw line into `Command`. |
+| `Command` | Data record | No | Parsed command name, args, and raw tail. |
+| `CommandType` | Enum | No | Known protocol commands. |
+| `AuthenticatedCommandRouter` | Command dispatcher | No | Maps authenticated commands to behavior. |
+| `SafeMap` | Lock-based map wrapper | Yes | Protects `HashMap` using `ReentrantReadWriteLock`. |
+| `SafeList` | Lock-based list wrapper | Yes | Protects `ArrayList` using `ReentrantLock`. |
+| `SafeSet` | Lock-based set wrapper | Yes | Protects `HashSet` using `ReentrantLock`. |
 
 ---
 
-## 6. Client program flow
+## 5. Server thread architecture
+
+The server uses Java virtual threads to keep blocking I/O simple without creating expensive platform threads for every client.
 
 ```mermaid
-flowchart TD
-    A[ClientMain.main] --> B[Create Reconnector]
-    B --> C[Start input virtual thread]
-    C --> D[Reconnect loop]
-    D --> E[Reconnector.connect]
-    E --> F[ClientConnection creates SSLSocket]
-    F --> G[TLS handshake]
-    G --> H[Read OK WELCOME]
-    H --> I{token exists?}
-    I -- yes --> J[Send RESUME token]
-    I -- no --> K[Wait for user LOGIN/REGISTER]
-    J --> L[receiveLoop]
-    K --> L
-    L --> M{connection lost?}
-    M -- yes --> N[Print reconnecting message]
-    N --> D
-```
+flowchart TB
+    MAIN[ServerMain main thread]
+    ACCEPT[SSLServerSocket.accept]
+    CHAT[ChatServer]
+    CLEAN[Virtual thread: session cleanup loop]
 
-`ClientMain` separates receiving from keyboard input. The main thread keeps the connection alive and reads server messages. A virtual input thread reads user commands and writes them through the current connection.
+    MAIN --> CHAT
+    MAIN --> ACCEPT
+    CHAT --> CLEAN
 
----
+    ACCEPT --> A[Virtual thread: ClientHandler for Alice]
+    ACCEPT --> B[Virtual thread: ClientHandler for Bob]
+    ACCEPT --> C[Virtual thread: ClientHandler for Eve]
 
-## 7. Thread architecture
+    A --> AW[Virtual thread: Alice writer]
+    B --> BW[Virtual thread: Bob writer]
+    C --> CW[Virtual thread: Eve writer]
 
-The project uses Java virtual threads to keep blocking I/O simple while minimizing thread overhead.
-
-```mermaid
-flowchart TD
-    subgraph Server[Server process]
-        SMain[ServerMain main thread<br/>accepts sockets]
-        AReader[Alice ClientHandler virtual thread<br/>reader/control]
-        AWriter[Alice writer virtual thread<br/>outbound queue -> socket]
-        BReader[Bob ClientHandler virtual thread<br/>reader/control]
-        BWriter[Bob writer virtual thread<br/>outbound queue -> socket]
-        AIThread[AI virtual thread<br/>Bot response generation]
-        Cleanup[Cleanup virtual thread<br/>expired disconnected sessions]
-    end
-
-    subgraph AliceClient[Client process: Alice]
-        CMain[ClientMain main thread<br/>receive/reconnect loop]
-        CInput[Input virtual thread<br/>keyboard -> socket]
-    end
-
-    SMain --> AReader
-    SMain --> BReader
-    AReader --> AWriter
-    BReader --> BWriter
+    AIROOM[AIRoom]
+    AIROOM --> AI1[Virtual thread: Bot generation]
 ```
 
 ### Server threads
 
-| Thread | Created by | Code location | Responsibility |
+| Thread | Created by | Runs code in | Responsibility |
 |---|---|---|---|
-| Main server thread | JVM | `ServerMain.main` | Create the TLS server socket and accept clients. |
-| Client reader/control virtual thread | `ServerMain` | `Thread.startVirtualThread(() -> clientHandler.handle(socket))` | Authenticate/resume one client and read commands from that client. |
-| Client writer virtual thread | `ClientHandler` | `startWriterThread` | Send queued messages and heartbeat `PING`s to one client. |
-| AI virtual thread | `AIRoom` | `Thread.startVirtualThread(this::generateBotResponse)` | Generate one Bot response for an AI room. |
-| Cleanup virtual thread | `ChatServer` | session cleanup loop | Periodically remove expired disconnected sessions. |
+| Server main thread | JVM | `ServerMain.main` | Create `SSLServerSocket`, accept clients, start client handler virtual threads. |
+| Client reader/control virtual thread | `ServerMain` | `ClientHandler.handle` | Handle one socket, authenticate/resume, read commands, dispatch commands. |
+| Client writer virtual thread | `ClientHandler.startWriterThread` | Writer loop using `ClientSession` queue | Send queued messages to one client. Also sends heartbeat `PING` when idle. |
+| AI response virtual thread | `AIRoom.afterUserMessage` | `AIRoom.generateBotResponse` | Generate Bot response and post it back into the room. |
+| Session cleanup virtual thread | `ChatServer` constructor | `ChatServer.sessionCleanupLoop` | Sleeps periodically and calls `SessionManager.cleanupExpiredSessions`. |
 
-### Client threads
+For two clients, the server normally has:
 
-| Thread | Created by | Responsibility |
-|---|---|---|
-| Client main thread | JVM | Connect/reconnect, receive server messages, store token, answer `PING`. |
-| Input virtual thread | `ClientMain` | Read keyboard input and send commands through the active connection. |
-
-### Communication by thread
-
-```mermaid
-sequenceDiagram
-    participant CI as Client input thread
-    participant SR as Server reader thread
-    participant SW as Server writer thread
-    participant CR as Client receive loop
-
-    CI->>SR: command, e.g. MSG hello
-    SR->>SW: enqueue response/message
-    SW->>CR: output, e.g. MSG Library Alice: hello
+```text
+Server main thread
+ChatServer cleanup virtual thread
+Alice reader virtual thread
+Alice writer virtual thread
+Bob reader virtual thread
+Bob writer virtual thread
 ```
 
-The same TLS socket supports both directions. The client input thread writes commands; the server reader thread reads them. The server writer thread writes messages; the client receive loop reads them.
+The cleanup thread is started by the `ChatServer` constructor. It is not part of any client connection. Every 30 seconds it calls `sessionManager.cleanupExpiredSessions()` so disconnected sessions do not remain in memory forever after their token expires.
+
+The reader and writer for a client share the same socket, but in opposite directions:
+
+```text
+server reader thread -> socket input stream
+server writer thread -> socket output stream
+```
+
+This is safe because TCP/TLS sockets are full-duplex.
 
 ---
 
-## 8. Authentication and session creation
+## 6. Client thread architecture
+
+Each client process has its own threads.
+
+```mermaid
+flowchart TB
+    CM[ClientMain main thread]
+    INPUT[Input virtual thread: keyboard -> server]
+    RECV[Main receive loop: server -> terminal]
+    CONN[ClientConnection / SSLSocket]
+
+    CM --> CONN
+    CM --> INPUT
+    CM --> RECV
+    INPUT -->|sendLine| CONN
+    CONN -->|readLine| RECV
+```
+
+In the current code, `ClientMain` starts an input virtual thread to read the keyboard, while the main loop creates connections and runs the receive loop. The receive loop reads server messages, prints them, stores tokens, handles `PING` with `PONG`, and triggers reconnect behavior when the connection closes.
+
+### Client responsibilities
+
+| Thread | Responsibility |
+|---|---|
+| Client main/reconnect loop | Creates TLS connections, sends `RESUME` when token exists, runs `receiveLoop`, retries if server is unavailable. |
+| Client input virtual thread | Reads keyboard input and sends lines through the current `ClientConnection`. |
+
+---
+
+## 7. Authentication flow
 
 ```mermaid
 sequenceDiagram
@@ -514,7 +480,6 @@ sequenceDiagram
     participant Auth as AuthService
     participant Users as UserStore
     participant Sessions as SessionManager
-    participant Tokens as TokenService
     participant Session as ClientSession
 
     Client->>Handler: LOGIN alice alice
@@ -522,112 +487,118 @@ sequenceDiagram
     Parser-->>Handler: Command(LOGIN)
     Handler->>Auth: login(alice, alice)
     Auth->>Users: verifyPassword(alice, alice)
-    Users-->>Auth: valid
-    Auth-->>Handler: success
+    Users-->>Auth: true
+    Auth-->>Handler: AuthResult.ok
     Handler->>Sessions: createSession(alice)
-    Sessions->>Tokens: createToken()
-    Tokens-->>Sessions: random token
-    Sessions->>Session: new ClientSession
+    Sessions->>Session: new ClientSession(username, token, expiry)
     Sessions-->>Handler: session
-    Handler-->>Client: OK TOKEN token
-    Handler->>Handler: startWriterThread(session)
-    Handler->>Handler: readCommands(session)
+    Handler-->>Client: OK TOKEN <token>
+    Handler->>Handler: startWriterThread(session, connection)
+    Handler->>Session: bindConnection(connection, writerThread)
 ```
 
-After authentication, the token becomes the client's resume credential. The client should not cache the username/password for reconnect. Instead, it stores the server-issued token and sends `RESUME <token>` if the connection breaks.
-
-Passwords are stored persistently in `data/users.txt` using salted PBKDF2 hashes. The file does not contain plaintext passwords.
+After login, the server sends a token. The client stores it and can later use it for reconnect with `RESUME <token>`.
 
 ---
 
-## 9. Session model and fault tolerance
+## 8. Resume / reconnect flow
 
-The server does not use the socket as the user's identity. The user's identity and state live in `ClientSession`.
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Handler as ClientHandler
+    participant Sessions as SessionManager
+    participant Session as ClientSession
+    participant Room
+
+    Client--xHandler: old TCP/TLS connection breaks
+    Handler->>Session: markDisconnected()
+    Note over Sessions,Session: ClientSession remains stored by token and keeps currentRoom
+
+    Client->>Handler: new TLS connection
+    Handler-->>Client: OK WELCOME
+    Client->>Handler: RESUME <token>
+    Handler->>Sessions: resume(token)
+    Sessions-->>Handler: existing ClientSession
+    Handler-->>Client: OK RESUMED alice
+    Handler->>Session: currentRoom()
+    Session-->>Handler: Optional<Room>
+    Handler-->>Client: OK CURRENT_ROOM Library
+    Handler->>Handler: start new writer thread
+    Handler->>Session: bindConnection(newConnection, writerThread)
+    Session-->>Client: queued back-online message
+```
+
+The key point is that `SessionManager` maps tokens to sessions:
+
+```text
+token -> ClientSession
+```
+
+The session stores the current room, so the user can resume in the same room. On an unexpected socket break, `ClientHandler` reaches its `finally` block and calls `session.markDisconnected()` as long as the token is still valid. That sets `isConnected=false`, stores `disconnectedTimestamp`, and keeps the session recoverable. On resume, `ClientSession.bindConnection(...)` closes/interruption-protects the old connection/writer, stores the new connection/writer, marks the session connected again, resets the disconnected timestamp, and queues a back-online message.
+
+---
+
+## 9. Command handling flow
 
 ```mermaid
 flowchart TD
-    Session[ClientSession] --> Username[username]
-    Session --> Token[token]
-    Session --> Expiry[tokenExpiresAt]
-    Session --> CurrentRoom[currentRoom]
-    Session --> Connection[current ConnectionContext]
-    Session --> Writer[current writerThread]
-    Session --> Queue[OutboundQueue]
+    LINE[Raw line from client] --> PARSE[ProtocolParser.parse]
+    PARSE --> CMD[Command]
+    CMD --> AUTHCHECK{Authenticated?}
+
+    AUTHCHECK -->|No| PREAUTH[ClientHandler authenticateOrResume]
+    PREAUTH --> LOGIN[LOGIN]
+    PREAUTH --> REGISTER[REGISTER]
+    PREAUTH --> RESUME[RESUME]
+
+    AUTHCHECK -->|Yes| ROUTER[AuthenticatedCommandRouter]
+    ROUTER --> LIST[LIST_ROOMS]
+    ROUTER --> JOIN[JOIN]
+    ROUTER --> CREATEAI[CREATE_AI_ROOM]
+    ROUTER --> MANUALAI[AI]
+    ROUTER --> MSG[MSG]
+    ROUTER --> LEAVE[LEAVE]
+    ROUTER --> LOGOUT[LOGOUT]
+    ROUTER --> QUIT[QUIT]
 ```
 
-This matters because sockets can fail. If a TCP/TLS connection breaks, the server can keep the session recoverable while the token is valid.
-
-```mermaid
-stateDiagram-v2
-    [*] --> Connected
-    Connected --> Disconnected: socket failure / heartbeat timeout
-    Disconnected --> Connected: RESUME valid token
-    Connected --> Removed: LOGOUT
-    Disconnected --> Removed: token expires / cleanup
-    Removed --> [*]
-```
-
-### Resume flow
-
-```mermaid
-sequenceDiagram
-    participant Client
-    participant Handler as New ClientHandler
-    participant Sessions as SessionManager
-    participant Session as Existing ClientSession
-    participant Old as Old connection/writer
-    participant New as New connection/writer
-
-    Client->>Handler: RESUME token
-    Handler->>Sessions: resume(token)
-    Sessions->>Session: find existing session
-    Sessions-->>Handler: same ClientSession
-    Handler-->>Client: OK RESUMED username
-    Handler-->>Client: OK CURRENT_ROOM room
-    Handler->>Session: bindConnection(newConnection, newWriterThread)
-    Session->>Old: close/interrupt old connection/writer
-    Session->>New: store active connection/writer
-```
-
-`LOGOUT` is different from a broken connection. A broken connection leaves the session recoverable. `LOGOUT` intentionally invalidates the token and removes the session.
+`ClientHandler` owns the connection lifecycle. `AuthenticatedCommandRouter` owns the meaning of authenticated commands. This keeps the socket code separate from room/chat behavior.
 
 ---
 
-## 10. Room join and current-room state
-
-When a user joins a room, both the room and the session are updated.
+## 10. Room join flow
 
 ```mermaid
 sequenceDiagram
     participant Client
-    participant Reader as Server reader thread
+    participant Handler as ClientHandler
     participant Router as AuthenticatedCommandRouter
-    participant Manager as RoomManager
+    participant Rooms as RoomManager
     participant Room
     participant Session as ClientSession
 
-    Client->>Reader: JOIN Library
-    Reader->>Router: dispatch(command)
-    Router->>Manager: getOrCreateNormalRoom(Library)
-    Manager-->>Router: Room Library
+    Client->>Handler: JOIN Library
+    Handler->>Router: dispatch(session, command)
+    Router->>Session: currentRoom()
+    Router->>Rooms: getOrCreateNormalRoom(Library)
+    Rooms-->>Router: Room Library
     Router->>Room: join(session)
-    Room->>Room: lock room
-    Room->>Room: members.add(session)
-    Room->>Room: copy history
-    Room->>Room: unlock room
-    Room->>Session: setCurrentRoom(Room)
+    Room->>Room: lock members/messages
+    Room->>Room: add session to members
+    Room->>Room: copy message history
+    Room->>Room: unlock
+    Room->>Session: setCurrentRoom(this)
     Room->>Session: send(OK JOINED Library)
     Room->>Session: send(history messages)
-    Room->>Room: broadcastSystem([alice enters the room])
+    Room->>Room: broadcast System enter message
 ```
-
-The room stores the session in its member set. The session stores the room in `currentRoom`. Later, when the user sends `MSG`, the router checks `session.currentRoom()` to decide where to post the message.
 
 ---
 
 ## 11. Broadcast architecture
 
-Broadcast is the most important concurrency path in the chat system.
+Broadcasting is central to the project. A room does not write directly to sockets. It enqueues a formatted message into each recipient session.
 
 ```mermaid
 flowchart TD
@@ -636,356 +607,481 @@ flowchart TD
     C --> D[Room.postUserMessage]
     D --> E[Create Message]
     E --> F[Room.addAndBroadcast]
+
     F --> G[Lock room]
     G --> H[Add message to room history]
     H --> I[Copy current members]
     I --> J[Unlock room]
-    J --> K[AliceSession.send]
-    J --> L[BobSession.send]
-    J --> M[EveSession.send]
-    K --> N[Alice OutboundQueue]
-    L --> O[Bob OutboundQueue]
-    M --> P[Eve OutboundQueue]
-    N --> Q[Alice writer thread]
-    O --> R[Bob writer thread]
-    P --> S[Eve writer thread]
-    Q --> T[Alice socket]
-    R --> U[Bob socket]
-    S --> V[Eve socket]
+
+    J --> K[recipient.send for Alice]
+    J --> L[recipient.send for Bob]
+    J --> M[recipient.send for Eve]
+
+    K --> QA[Alice OutboundQueue]
+    L --> QB[Bob OutboundQueue]
+    M --> QE[Eve OutboundQueue]
+
+    QA --> WA[Alice writer thread]
+    QB --> WB[Bob writer thread]
+    QE --> WE[Eve writer thread]
+
+    WA --> SA[Alice socket]
+    WB --> SB[Bob socket]
+    WE --> SE[Eve socket]
 ```
 
-The room does not write directly to sockets. It only enqueues messages into each member's session queue. Each session's writer thread sends the message later.
-
-This avoids a common distributed-systems problem: a slow or broken client blocking shared progress. If Bob is slow, only Bob's writer thread and queue are affected. Alice, Eve, and the room itself continue normally.
-
----
-
-## 12. Outbound queue and slow-client isolation
-
-Each `ClientSession` owns an `OutboundQueue`. It is a bounded queue implemented with `ArrayDeque`, `ReentrantLock`, and `Condition`.
-
-```mermaid
-sequenceDiagram
-    participant Writer as Writer thread
-    participant Queue as OutboundQueue
-    participant Room as Room/server event
-    participant Socket as ConnectionContext
-
-    Writer->>Queue: poll(timeout)
-    Queue-->>Writer: queue empty, await Condition
-    Room->>Queue: offer(message)
-    Queue->>Writer: signal notEmpty
-    Writer->>Queue: removeFirst()
-    Queue-->>Writer: message
-    Writer->>Socket: writeLine(message)
-```
-
-The writer thread waits on the queue when there are no messages. When `offer(message)` is called, the queue signals the condition and the writer wakes up.
-
-If the queue becomes full, the oldest message is dropped. This prevents unlimited memory growth when a client stops reading.
+The design has two important phases:
 
 ```text
-Room broadcast -> ClientSession.send -> OutboundQueue.offer -> writer thread -> socket
+1. Under Room lock:
+   - add the message to history
+   - copy the current members
+
+2. Outside Room lock:
+   - enqueue the message into each ClientSession
 ```
 
-This separation is why slow clients do not bring the system to a crawl.
+This avoids holding the room lock while writing to sockets. A slow client only affects its own writer thread and queue.
 
 ---
 
-## 13. Heartbeat and communication failure detection
+## 12. Slow-client isolation
 
-The system uses a simple heartbeat built on top of the existing reader and writer threads.
-
-```mermaid
-sequenceDiagram
-    participant SW as Server writer thread
-    participant Q as OutboundQueue
-    participant Client as Client receive loop
-    participant SR as Server reader thread
-
-    SW->>Q: poll(heartbeat interval)
-    Q-->>SW: no message
-    SW->>Client: PING
-    Client->>SR: PONG
-    SR->>SR: continue, connection alive
-```
-
-| Heartbeat action | Thread |
-|---|---|
-| Send `PING` | Server writer thread |
-| Receive `PING` | Client receive loop |
-| Send `PONG` | Client receive loop |
-| Receive `PONG` | Server reader thread |
-
-The server read loop uses a socket timeout. If no activity arrives in time, the connection is considered broken. The session is then marked disconnected/recoverable instead of being immediately destroyed.
-
-This is important because TCP failures can be silent. Heartbeat makes failure detection more active and predictable.
-
----
-
-## 14. Secure communication
-
-The project uses Java secure sockets from `javax.net.ssl`.
-
-```mermaid
-flowchart TD
-    Script[generate-dev-certs.sh] --> KeyStore[server-keystore.p12<br/>private key + certificate]
-    Script --> Cert[server-cert.pem]
-    Cert --> TrustStore[client-truststore.p12<br/>trusted server certificate]
-
-    KeyStore --> ServerTLS[TlsConfig server side]
-    TrustStore --> ClientTLS[TlsConfig client side]
-
-    ServerTLS --> SSLServerSocket[SSLServerSocket]
-    ClientTLS --> SSLSocket[SSLSocket]
-
-    SSLSocket <-->|TLSv1.3 + explicit cipher suite| SSLServerSocket
-```
-
-Security is split into two layers:
-
-| Layer | Purpose |
-|---|---|
-| TLS transport layer | Encrypts traffic and authenticates the server certificate. |
-| Application authentication layer | Authenticates users with `LOGIN`, `REGISTER`, and `RESUME`. |
-
-The server uses a keystore containing its private key and certificate. The client uses a truststore containing the trusted server certificate. TLSv1.3 and explicit cipher suites are configured on both sides.
-
-TLS protects:
-
-```text
-usernames
-passwords
-tokens
-room messages
-AI room prompts
-chat context sent to the AI integration
-```
-
-The project uses server-authenticated TLS, not mutual TLS. The client verifies the server certificate. Users are authenticated separately using the application protocol.
-
----
-
-## 15. User persistence and password security
-
-`UserStore` persists registered users in a file. Passwords are not stored directly. They are stored using salted PBKDF2 hashes.
-
-```mermaid
-flowchart TD
-    Register[REGISTER username password] --> Salt[Generate salt]
-    Salt --> PBKDF2[PBKDF2WithHmacSHA256]
-    PBKDF2 --> Record[UserRecord username + iterations + salt + hash]
-    Record --> File[data/users.txt]
-
-    Login[LOGIN username password] --> Load[Load UserRecord]
-    Load --> Recompute[Recompute PBKDF2 hash]
-    Recompute --> Compare[Compare stored hash]
-```
-
-This gives two protections:
-
-| Protection | Explanation |
-|---|---|
-| In transit | Passwords travel inside TLS. |
-| At rest | Passwords are stored as salted PBKDF2 hashes, not plaintext. |
-
----
-
-## 16. AI room architecture
-
-AI rooms extend normal rooms. They reuse the same room membership, history, and broadcast logic.
-
-```mermaid
-flowchart TD
-    A[User sends message in AI room] --> B[Room.postUserMessage]
-    B --> C[Broadcast user message normally]
-    C --> D[AIRoom.afterUserMessage]
-    D --> E[Start AI virtual thread]
-    E --> F[Acquire aiLock]
-    F --> G[recent message snapshot]
-    G --> H[OllamaClient.generate(prompt, context)]
-    H --> I[postBotMessage]
-    I --> J[Broadcast Bot message normally]
-    J --> K[Release aiLock]
-```
-
-Every user message in an AI room triggers a Bot response. The `AI` command can also manually request another response while already inside an AI room.
-
-`AIRoom` uses `aiLock` so only one Ollama generation runs at a time in the same AI room. This avoids out-of-order Bot responses if several users send messages quickly.
-
-The context sent to Ollama is limited to recent messages, so the prompt does not grow forever.
-
-`OllamaClient` isolates the HTTP integration with local Ollama. If Ollama is unavailable or an error occurs, the room posts an error response from `Bot` instead of crashing the server.
-
----
-
-## 17. Lock-based synchronization
-
-The assignment forbids using thread-safe Java collection implementations from `java.util.concurrent`. Therefore, the project uses ordinary collections protected by explicit locks.
-
-```mermaid
-flowchart TD
-    subgraph SafeMaps[SafeMap + ReentrantReadWriteLock]
-        Users[UserStore.users]
-        Sessions[SessionManager.sessionsByToken]
-        Rooms[RoomManager.rooms]
-    end
-
-    subgraph RoomLock[Room ReentrantLock]
-        Members[Room.members]
-        Messages[Room.messages]
-    end
-
-    subgraph QueueLock[OutboundQueue ReentrantLock + Condition]
-        Queue[ArrayDeque messages]
-    end
-
-    subgraph AILock[AIRoom aiLock]
-        AI[One Bot generation at a time]
-    end
-```
-
-| Shared state | Collection | Protection |
-|---|---|---|
-| Users | `HashMap` inside `SafeMap` | `ReentrantReadWriteLock` |
-| Sessions | `HashMap` inside `SafeMap` | `ReentrantReadWriteLock` |
-| Rooms | `HashMap` inside `SafeMap` | `ReentrantReadWriteLock` |
-| Room members | `HashSet` | `Room` lock |
-| Room messages | `ArrayList` | `Room` lock |
-| Outgoing messages | `ArrayDeque` | `OutboundQueue` lock + condition |
-| AI generation order | no collection | `AIRoom.aiLock` |
-
-The important synchronization decisions are:
-
-```text
-Room lock protects room membership and history.
-Session/queue locks protect per-user outgoing delivery state.
-SafeMap protects users, sessions, and rooms.
-AI lock protects Bot-generation ordering.
-```
-
----
-
-## 18. Race-condition prevention examples
-
-### Duplicate registration
-
-`UserStore.register` uses `SafeMap.putIfAbsent`. This prevents two clients from registering the same username at the same time.
-
-```text
-Client A tries REGISTER john
-Client B tries REGISTER john
-Only one putIfAbsent succeeds.
-```
-
-### Duplicate AI room creation
-
-`RoomManager.createAIRoom` also uses `putIfAbsent`. This prevents two clients from creating the same AI room concurrently.
-
-### Room broadcast
-
-`Room.addAndBroadcast` copies the recipient list under the room lock, then releases the lock before enqueueing messages. This prevents concurrent modification errors and avoids holding the room lock during slow operations.
-
----
-
-## 19. Scenario checks
-
-The interactive client exposes only real chat commands. Additional practical scenario checks live under `src/test/java/chat/tests/ScenarioChecks.java` and are executed through scripts.
+Each `ClientSession` owns an `OutboundQueue`.
 
 ```mermaid
 flowchart LR
-    Server[Run server normally] --> Scenario[Run scenario script]
-    Scenario --> Checks[ScenarioChecks]
-    Checks --> ClientClasses[Reconnector + ClientConnection]
-    ClientClasses --> Server
+    ROOM[Room broadcast] --> Q1[Alice queue]
+    ROOM --> Q2[Bob queue]
+    ROOM --> Q3[Eve queue]
+
+    Q1 --> W1[Alice writer]
+    Q2 --> W2[Bob writer]
+    Q3 --> W3[Eve writer]
+
+    W1 --> C1[Alice client]
+    W2 --> C2[Bob client]
+    W3 --> C3[Eve client]
 ```
 
-Available scenario checks:
+If Bob is slow, Bob's writer thread may block or his queue may grow. The room can still continue broadcasting to Alice and Eve.
+
+The queue has a maximum capacity. If it is full, the oldest message is dropped before adding the newest one. This is a deliberate availability trade-off: it prevents a slow or broken client from exhausting server memory.
+
+---
+
+## 13. AI-room flow
+
+`AIRoom` extends `Room`. User messages are broadcast normally, then a Bot generation virtual thread is started automatically. The authenticated `AI` command can also request another Bot response manually while the user is inside an AI room.
+
+```mermaid
+flowchart TD
+    U["User message in AI room"]
+    AI_CMD["AI command in AI room"]
+    POST["Room.postUserMessage"]
+    BCAST["Broadcast user message"]
+    AFTER["AIRoom.afterUserMessage"]
+    VT["Start AI virtual thread"]
+    LOCK["Acquire aiLock"]
+    SNAP["messagesSnapshot"]
+    LIMIT["Keep recent context"]
+    CALL["OllamaClient.generate"]
+    BOT["postBotMessage as Bot"]
+    BBCAST["Broadcast Bot message"]
+    UNLOCK["Release aiLock"]
+
+    U --> POST
+    POST --> BCAST
+    BCAST --> AFTER
+    AFTER --> VT
+    AI_CMD --> VT
+    VT --> LOCK
+    LOCK --> SNAP
+    SNAP --> LIMIT
+    LIMIT --> CALL
+    CALL --> BOT
+    BOT --> BBCAST
+    BBCAST --> UNLOCK
+```
+
+The `aiLock` ensures that only one AI generation runs at a time per AI room. Without this, fast consecutive user messages could create overlapping Ollama calls and Bot replies could arrive in confusing order.
+
+Bot messages are not special at delivery time. They use the same `Room.addAndBroadcast` path as user messages. If Ollama is unavailable, the AI room posts a controlled Bot/error message instead of crashing the server.
+
+---
+
+
+## 14. TLS and security architecture
+
+The project uses Java secure sockets:
 
 ```text
-reconnect
-invalid-token
-heartbeat
-slow-client
-concurrent
+Server: SSLServerSocket
+Client: SSLSocket
 ```
 
-These checks use the real TLS client networking classes. They are not extra chat commands; they are practical ways to verify the behavior required by the assignment.
-
-| Scenario | What it checks |
-|---|---|
-| `reconnect` | Login, join a room, break connection, reconnect with token, and resume same room. |
-| `invalid-token` | Server rejects an invalid resume token. |
-| `heartbeat` | Missing `PONG` leads to connection timeout. |
-| `slow-client` | A slow/non-reading client does not block other clients. |
-| `concurrent` | Several clients can join/send concurrently without corrupting room state. |
-
----
-
-## 20. Main distributed-computing concepts in this project
-
-| Concept | How the project implements it |
-|---|---|
-| Client-server distribution | Clients are separate processes communicating with a central server over TCP/TLS. |
-| Secure communication | TLSv1.3 with explicit cipher suites and server certificate validation. |
-| Authentication | Users log in/register through the application protocol. |
-| Session recovery | Server-issued tokens allow reconnect without resending credentials. |
-| Separation of connection and state | `ConnectionContext` is temporary; `ClientSession` is persistent. |
-| Concurrency | Java virtual threads handle blocking socket I/O. |
-| Synchronization | Shared state is protected with `ReentrantLock`, `Condition`, and `ReentrantReadWriteLock`. |
-| Slow-client isolation | Per-session outbound queues decouple room broadcast from socket writes. |
-| Failure detection | Heartbeat `PING`/`PONG` and socket timeouts detect dead connections. |
-| Fault tolerance | Disconnected sessions remain recoverable until token expiry. |
-| Resource cleanup | Expired disconnected sessions are periodically removed. |
-| AI integration | AI rooms call local Ollama and post responses as the `Bot` user. |
-
----
-
-## 21. End-to-end example
-
-A complete normal chat flow looks like this:
+TLS configuration is centralized in `TlsConfig` and `Constants`.
 
 ```mermaid
 sequenceDiagram
-    participant Alice as Alice client
-    participant Server as ClientHandler
-    participant Auth as AuthService/UserStore
-    participant Sessions as SessionManager
-    participant Rooms as RoomManager/Room
-    participant Bob as Bob client
+    participant Client as Client SSLSocket
+    participant Truststore as client-truststore.p12
+    participant Server as Server SSLServerSocket
+    participant Keystore as server-keystore.p12
 
-    Alice->>Server: LOGIN alice alice
-    Server->>Auth: verify credentials
-    Auth-->>Server: valid
-    Server->>Sessions: createSession(alice)
-    Server-->>Alice: OK TOKEN token
-
-    Alice->>Server: JOIN Library
-    Server->>Rooms: getOrCreateNormalRoom(Library)
-    Rooms-->>Alice: OK JOINED Library
-    Rooms-->>Bob: MSG Library System: [alice enters the room]
-
-    Alice->>Server: MSG Hello
-    Server->>Rooms: postUserMessage
-    Rooms-->>Alice: MSG Library Alice: Hello
-    Rooms-->>Bob: MSG Library Alice: Hello
+    Client->>Server: TCP connect + TLS ClientHello
+    Server->>Keystore: load server private key and certificate
+    Server-->>Client: server certificate
+    Client->>Truststore: verify trusted certificate
+    Client->>Client: verify hostname using HTTPS endpoint identification
+    Client->>Server: negotiate TLSv1.3 and configured cipher suite
+    Server-->>Client: encrypted TLS channel established
+    Client->>Server: LOGIN / JOIN / MSG over encrypted channel
 ```
 
-A reconnect flow looks like this:
+### TLS properties
+
+| Item | Implementation |
+|---|---|
+| Secure server socket | `SSLServerSocket` in `ServerMain` |
+| Secure client socket | `SSLSocket` in `ClientConnection` |
+| TLS config | `TlsConfig` |
+| TLS protocol | `TLSv1.3` |
+| Cipher suites | `TLS_AES_128_GCM_SHA256`, `TLS_AES_256_GCM_SHA384` |
+| Server identity | `server-keystore.p12` |
+| Client trust | `client-truststore.p12` |
+| Hostname verification | Enabled in `TlsConfig.configureClientSocket` |
+| Mutual TLS | Not used; users authenticate with protocol commands |
+
+The system uses two layers of security:
+
+```text
+Transport layer:
+    TLS encrypts communication and authenticates the server.
+
+Application layer:
+    LOGIN, REGISTER, RESUME, tokens, and password storage handle user identity.
+```
+
+---
+
+## 15. Certificate generation
+
+The scripts call `keytool` to generate development TLS material.
+
+```mermaid
+flowchart TD
+    SCRIPT[generate-dev-certs.sh / .bat]
+    SCRIPT --> KEYPAIR[keytool -genkeypair]
+    KEYPAIR --> KEYSTORE[certs/server-keystore.p12]
+    KEYSTORE --> EXPORT[keytool -exportcert]
+    EXPORT --> PEM[certs/server-cert.pem]
+    PEM --> IMPORT[keytool -importcert]
+    IMPORT --> TRUSTSTORE[certs/client-truststore.p12]
+
+    KEYSTORE --> SERVER[Server uses private key + cert]
+    TRUSTSTORE --> CLIENT[Client trusts server cert]
+```
+
+The run scripts generate these files automatically if missing.
+
+---
+
+## 16. Shared state and synchronization
+
+The assignment forbids using Java concurrent collection implementations such as `ConcurrentHashMap`, `BlockingQueue`, or `CopyOnWriteArrayList`. The project therefore uses ordinary collections protected by locks.
+
+```mermaid
+flowchart TB
+    SM[SafeMap]
+    SM --> U[UserStore.users]
+    SM --> S[SessionManager.sessionsByToken]
+    SM --> R[RoomManager.rooms]
+
+    ROOM[Room ReentrantLock]
+    ROOM --> MEMBERS[HashSet members]
+    ROOM --> MSGS[ArrayList messages]
+
+    SESSION[ClientSession ReentrantLock]
+    SESSION --> CONN[current connection]
+    SESSION --> CURROOM[current room]
+    SESSION --> TOKEN[token expiry]
+    SESSION --> WRITER[writer thread reference]
+
+    QUEUE[OutboundQueue ReentrantLock + Condition]
+    QUEUE --> AQ[ArrayDeque messages]
+
+    AI[AIRoom aiLock]
+    AI --> OLLAMA[one AI generation at a time]
+```
+
+### Lock ownership
+
+| Data | Owner | Protection |
+|---|---|---|
+| Users | `UserStore` | `SafeMap` with `ReentrantReadWriteLock` |
+| Sessions by token | `SessionManager` | `SafeMap` with `ReentrantReadWriteLock` |
+| Rooms by name | `RoomManager` | `SafeMap` with `ReentrantReadWriteLock` |
+| Room members/history | `Room` | `ReentrantLock` |
+| Session current room / connection | `ClientSession` | `ReentrantLock` |
+| Outbound messages | `OutboundQueue` | `ReentrantLock` + `Condition` |
+| AI generation order | `AIRoom` | `ReentrantLock` named `aiLock` |
+
+---
+
+## 17. Failure detection currently implemented
+
+Failure detection is partly reactive and partly heartbeat-based.
+
+### Reactive failure detection
+
+The server or client detects failure when:
+
+```text
+readLine() returns null
+readLine() throws IOException
+writeLine() detects PrintWriter error
+socket timeout occurs
+```
+
+### Heartbeat behavior
+
+The server writer thread waits for outgoing messages with a timeout. If no message is available within `HEARTBEAT_INTERVAL_SECONDS`, it sends:
+
+```text
+PING
+```
+
+The client receive loop replies:
+
+```text
+PONG
+```
+
+The server read loop ignores `PONG` as a control message.
 
 ```mermaid
 sequenceDiagram
-    participant Client
-    participant Server
-    participant Session as Existing ClientSession
+    participant ServerWriter as Server writer thread
+    participant Client as Client receive loop
+    participant ServerReader as Server reader thread
 
-    Client--xServer: connection breaks
-    Server->>Session: mark disconnected/recoverable
-    Client->>Server: new TLS connection
-    Client->>Server: RESUME token
-    Server->>Session: bind new connection
-    Server-->>Client: OK RESUMED username
-    Server-->>Client: OK CURRENT_ROOM Library
+    ServerWriter->>Client: PING
+    Client->>ServerReader: PONG
+    ServerReader->>ServerReader: ignore PONG and continue
 ```
 
-This summarizes the core architecture: secure client/server communication, persistent user sessions, virtual-thread concurrency, room broadcast through outbound queues, and token-based fault tolerance.
+The server also sets a socket read timeout using `HEARTBEAT_TIMEOUT_MILLIS`. If the timeout fires, the connection is closed.
+
+---
+
+## 18. Fault-tolerance model
+
+The server keeps session state separate from socket state.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Unauthenticated
+    Unauthenticated --> ConnectedSession: LOGIN / REGISTER success
+    Unauthenticated --> ConnectedSession: RESUME valid token
+    ConnectedSession --> DisconnectedButRecoverable: socket failure / timeout / QUIT
+    DisconnectedButRecoverable --> ConnectedSession: RESUME valid token
+    ConnectedSession --> LoggedOut: LOGOUT
+    DisconnectedButRecoverable --> Expired: token expires / cleanup loop removes session
+    LoggedOut --> [*]
+    Expired --> [*]
+```
+
+Important behavior:
+
+```text
+Unexpected broken connection:
+    session remains in SessionManager
+    current room remains in ClientSession
+    client can RESUME using token
+
+LOGOUT:
+    token is invalidated
+    session is removed
+    user leaves room
+    connection closes
+
+QUIT:
+    connection closes
+    token is not intentionally invalidated
+```
+
+This matches the assignment's idea that the user state should not be lost after a broken TCP connection.
+
+### Session cleanup loop
+
+The project also has an actual cleanup thread. `ChatServer` starts it in its constructor:
+
+```text
+ChatServer constructor
+    -> Thread.startVirtualThread(this::sessionCleanupLoop)
+```
+
+That virtual thread periodically sleeps and calls `SessionManager.cleanupExpiredSessions()`.
+
+```mermaid
+flowchart TD
+    START[ChatServer constructor]
+    START --> CLEAN[Virtual thread: sessionCleanupLoop]
+    CLEAN --> SLEEP[Sleep 30 seconds]
+    SLEEP --> CALL[SessionManager.cleanupExpiredSessions]
+    CALL --> SNAP[Take sessions snapshot]
+    SNAP --> CHECK{Token expired or disconnected too long?}
+    CHECK -->|yes| INVALIDATE[invalidate token and session]
+    INVALIDATE --> LEAVE[leave current room]
+    INVALIDATE --> CLOSE[close connection if present]
+    CHECK -->|no| SLEEP
+    CLOSE --> SLEEP
+    LEAVE --> SLEEP
+```
+
+`SessionManager.cleanupExpiredSessions()` checks two cases:
+
+```text
+1. tokenService.isExpired(session.tokenExpiresAt())
+2. session is disconnected and disconnectedTimestamp is older than the allowed idle window
+```
+
+When either case is true, it calls `invalidate(session.token())`. Invalidation removes the token from `sessionsByToken`, leaves the current room, and closes the remaining connection if there is one. This prevents old disconnected users from staying in memory forever.
+
+---
+
+## 19. User persistence and password security
+
+Users are persisted in `data/users.txt`.
+
+```mermaid
+flowchart TD
+    START[Server starts] --> LOAD[UserStore.loadUsers]
+    LOAD --> MAP[SafeMap username -> UserRecord]
+    MAP --> DEFAULTS[ensure alice/bob/eve exist]
+
+    REGISTER[REGISTER username password] --> PBKDF2[PBKDF2WithHmacSHA256]
+    PBKDF2 --> RECORD[UserRecord username:iterations:salt:hash]
+    RECORD --> PUT[SafeMap.putIfAbsent]
+    PUT --> FILE[append to data/users.txt]
+
+    LOGIN[LOGIN username password] --> FIND[find UserRecord]
+    FIND --> VERIFY[recompute PBKDF2]
+    VERIFY --> EQUALS[MessageDigest.isEqual]
+```
+
+The project stores:
+
+```text
+username:iterations:salt:password_hash
+```
+
+It does not store plaintext passwords.
+
+---
+
+## 20. End-to-end program flow
+
+```mermaid
+sequenceDiagram
+    participant C as ClientMain
+    participant CC as ClientConnection
+    participant SM as ServerMain
+    participant H as ClientHandler
+    participant Auth as AuthService
+    participant Sess as SessionManager
+    participant Rooms as RoomManager
+    participant Room
+
+    C->>CC: create SSLSocket
+    CC->>SM: TLS connect
+    SM->>H: start virtual thread
+    H-->>C: OK WELCOME
+
+    C->>H: LOGIN alice alice
+    H->>Auth: login
+    Auth-->>H: success
+    H->>Sess: createSession
+    Sess-->>H: ClientSession
+    H-->>C: OK TOKEN token
+    H->>H: start writer thread
+
+    C->>H: LIST_ROOMS
+    H->>Rooms: listRoomNames
+    Rooms-->>H: General, Library
+    H-->>C: OK ROOMS General,Library
+
+    C->>H: JOIN Library
+    H->>Rooms: getOrCreateNormalRoom
+    Rooms-->>H: Room
+    H->>Room: join(session)
+    Room-->>C: OK JOINED Library
+
+    C->>H: MSG hello
+    H->>Room: postUserMessage
+    Room->>Room: add message and copy members
+    Room->>Room: enqueue to member sessions
+    Room-->>C: MSG Library alice: hello
+```
+
+---
+
+## 21. Distributed-computing aspects satisfied
+
+| Distributed systems concern | Implementation |
+|---|---|
+| Multiple clients over network | Separate client processes connect to the server using TCP/TLS. |
+| Secure channel | `SSLServerSocket` / `SSLSocket`, TLSv1.3, explicit cipher suites. |
+| Authentication | `LOGIN`, `REGISTER`, `RESUME`, `AuthService`, `UserStore`. |
+| Session continuity | `SessionManager` maps token to `ClientSession`. |
+| Broken connection recovery | Client can reconnect and send `RESUME <token>`. |
+| Disconnected-session cleanup | `ChatServer.sessionCleanupLoop` periodically removes expired disconnected sessions. |
+| Failure detection | Socket read/write failures plus `PING` / `PONG` heartbeat. |
+| Concurrency | Virtual threads for blocking I/O. |
+| Shared-state safety | Explicit locks around maps, rooms, sessions, queues. |
+| Slow-client protection | Per-session outbound queues isolate slow clients. |
+| Room consistency | Room lock protects member set and message history. |
+| AI as distributed component | `AIRoom` calls a local Ollama service through `OllamaClient` and posts responses as `Bot`. |
+
+---
+
+## 22. Scenario checks
+
+The normal client stays focused on user-facing chat commands. Validation flows are placed outside the interactive client, under `src/test/java/chat/tests/ScenarioChecks.java` and `scripts/run-scenario.sh`.
+
+```mermaid
+flowchart LR
+    SCRIPT[run-scenario.sh] --> SCENARIOS[ScenarioChecks]
+    SCENARIOS --> RECONNECT[reconnect]
+    SCENARIOS --> HEARTBEAT[heartbeat]
+    SCENARIOS --> SLOW[slow-client]
+    SCENARIOS --> CONCURRENT[concurrent]
+    SCENARIOS --> INVALID[invalid-token]
+
+    RECONNECT --> RESUME[validates RESUME token recovery]
+    HEARTBEAT --> PING[validates PING / PONG timeout]
+    SLOW --> QUEUE[validates slow-client isolation]
+    CONCURRENT --> LOCKS[validates lock-protected shared state]
+    INVALID --> ERR[validates invalid token rejection]
+```
+
+These checks are not normal chat commands. They are practical validation flows that exercise the distributed behavior required by the assignment.
+
+---
+
+## 23. Current limitations and possible improvements
+
+The architecture is complete enough for the main assignment goals, but these improvements can still strengthen it:
+
+1. Configure the Ollama endpoint/model from a file or command-line option instead of keeping only the default local endpoint.
+2. Add sequence numbers to room messages for precise missed-message replay after reconnect.
+3. Improve client UI so prompts and incoming messages do not visually collide.
+4. Expand automated integration tests around reconnect, heartbeat timeout, slow clients, concurrent sends, and AI-room failures.
+5. Add optional message-history persistence if long-term room history is required.
+
+---
+
+## 24. One-paragraph summary
+
+The system is organized around a secure TLS server that accepts each client connection in a virtual thread. After authentication, a persistent `ClientSession` represents the user independently from the socket. Each session has a current room and an outbound queue. Room broadcasts add messages to room history, copy the current member list under a lock, and enqueue the formatted message to each member session. Per-session writer threads drain those queues and write to client sockets, preventing slow clients from blocking the room. Authentication uses persisted PBKDF2 password records, session resume uses secure random tokens, and TLS protects credentials, tokens, and messages in transit. Broken connections mark sessions disconnected/recoverable, and a cleanup virtual thread removes expired disconnected sessions. Shared data is protected using explicit locks rather than forbidden concurrent collection implementations.
