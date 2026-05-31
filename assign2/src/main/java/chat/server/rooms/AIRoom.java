@@ -30,7 +30,7 @@ public class AIRoom extends Room {
             postBotMessage(response);
         } catch (Exception e) {
             System.err.println("[server] AI response generation failed: " + e.getMessage());
-            postBotMessage("I couldn't generate a response right now. Please check if Ollama is running.");
+            postBotMessage("I couldn't generate a response right now. Please try again.");
         } finally {
             aiLock.unlock();
         }
