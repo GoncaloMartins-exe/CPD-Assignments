@@ -4,6 +4,15 @@ Java SE 21 client/server chat system for the CPD 2025/2026 Distributed Systems a
 
 The project implements an authenticated chat server over secure TCP/TLS, with multiple chat rooms, AI rooms using Ollama, virtual-thread concurrency, lock-based synchronization, slow-client protection, and token-based reconnect after broken connections.
 
+
+## Architecture
+
+Detailed architecture, concurrency, security, and fault-tolerance explanations are in:
+
+```text
+doc/ARCHITECTURE.md
+```
+
 ## Requirements
 
 - Java 21 or newer **JDK**. A JRE is not enough because the project needs `javac`.
@@ -230,12 +239,4 @@ The scripts are recommended because they handle JDK checks and TLS setup. Manual
 ./gradlew runServer -Pport=12345
 ./gradlew runClient -Phost=localhost -Pport=12345
 ./gradlew runScenario -Pscenario=reconnect -Phost=localhost -Pport=12345
-```
-
-## Architecture
-
-Detailed architecture, concurrency, security, and fault-tolerance explanations are in:
-
-```text
-doc/ARCHITECTURE.md
 ```
