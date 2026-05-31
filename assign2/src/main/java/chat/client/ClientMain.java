@@ -177,7 +177,7 @@ public class ClientMain {
                 System.out.println("[test] Ignoring PONG responses for 45 seconds to force server timeout...");
                 ignorePings = true;
                 Thread.startVirtualThread(() -> {
-                    sleepQuietly(45000);
+                    sleepQuietly(75000);
                     ignorePings = false;
                     System.out.println("[test] Resuming normal PONG responses.");
                 });

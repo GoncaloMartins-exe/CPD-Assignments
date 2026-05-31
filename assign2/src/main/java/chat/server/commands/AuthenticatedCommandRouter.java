@@ -122,8 +122,13 @@ public class AuthenticatedCommandRouter {
         }
 
         if (room.get() instanceof AIRoom aiRoom) {
+            String prompt = command.rawTail();
             connection.writeLine("OK AI Generating AI response...");
-            aiRoom.triggerAI();
+            if(prompt.isEmpty()) {
+                aiRoom.triggerAI();
+            } else {
+                aiRoom.triggerAI(prompt);
+            }
             return true;
         }
 

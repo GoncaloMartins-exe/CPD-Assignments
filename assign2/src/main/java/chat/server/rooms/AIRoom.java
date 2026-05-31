@@ -19,14 +19,18 @@ public class AIRoom extends Room {
     }
 
     public void triggerAI() {
-        Thread.startVirtualThread(this::generateBotResponse);
+        triggerAI(this.prompt);
     }
 
-    private void generateBotResponse() {
+    public void triggerAI(String prompt) {
+        Thread.startVirtualThread(() -> generateBotResponse(prompt));
+    }
+
+    private void generateBotResponse(String customPrompt) {
         aiLock.lock();
         try {
             List<Message> context = recentMessagesSnapshot(AI_CONTEXT_MESSAGE_LIMIT);
-            String response = ollamaClient.generate(prompt, context);
+            String response = ollamaClient.generate(customPrompt, context);
             postBotMessage(response);
         } catch (Exception e) {
             System.err.println("[server] AI response generation failed: " + e.getMessage());
