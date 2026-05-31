@@ -193,22 +193,6 @@ AI
 
 In this version, the Bot response is triggered manually with `AI`. The room prompt and recent conversation context are sent to Ollama, and the response is written back as `Bot`.
 
-## Fault tolerance
-
-After login, the server sends:
-
-```text
-OK TOKEN <token>
-```
-
-The client stores the token. If the TCP/TLS connection breaks, the client reconnects and sends:
-
-```text
-RESUME <token>
-```
-
-The server maps the token back to the existing `ClientSession`, refreshes the expiry, and binds the new socket to the same session. The user remains authenticated and keeps the current room state. `LOGOUT` invalidates the token; `QUIT` only closes the connection.
-
 ## Scenario checks
 
 The interactive client includes validation helpers. Type:
@@ -246,26 +230,6 @@ The scripts are recommended because they handle JDK checks and TLS setup. Manual
 ./gradlew runServer -Pport=12345
 ./gradlew runClient -Phost=localhost -Pport=12345
 ./gradlew runScenario -Pscenario=reconnect -Phost=localhost -Pport=12345
-```
-
-Make sure `JAVA_HOME` points to a full Java 21+ JDK before running Gradle manually.
-
-## Project structure
-
-```text
-src/main/java/chat/client             Client application and client TLS connection
-src/main/java/chat/common             Shared constants
-src/main/java/chat/common/security    TLS configuration
-src/main/java/chat/server             Server startup and client handling
-src/main/java/chat/server/auth        Authentication, users, tokens
-src/main/java/chat/server/sessions    Sessions and outbound queues
-src/main/java/chat/server/rooms       Normal rooms and AI rooms
-src/main/java/chat/server/ai          Ollama integration
-src/main/java/chat/server/protocol    Command parsing
-src/main/java/chat/server/commands    Authenticated command routing
-src/main/java/chat/server/safeStorage Lock-based collection wrappers
-src/test/java/chat/tests              Scenario checks
-scripts                               Run scripts and certificate generation
 ```
 
 ## Architecture
