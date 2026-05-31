@@ -60,6 +60,8 @@ public class ClientMain {
             String line;
             while ((line = keyboard.readLine()) != null) {
 
+                // TEST_* commands are client-side validation helpers retained for quick manual checks.
+                // They are intercepted locally by the client and are not part of the normal server protocol.
                 if (line.equalsIgnoreCase("TESTS")) {
                     printTestMenu();
                     continue;
@@ -91,6 +93,8 @@ public class ClientMain {
     }
 
     private static void receiveLoop(ClientConnection connection) throws IOException {
+        // The receive loop owns server-to-client traffic: it prints messages, stores tokens,
+        // replies to heartbeat PINGs, and lets the outer loop reconnect when reads fail.
         try {
             String line;
             while ((line = connection.readLine()) != null) {
@@ -154,6 +158,8 @@ public class ClientMain {
     }
 
     private static void handleTestCommand(String command, ClientConnection connection) {
+        // Validation helper dispatch. These commands are intentionally kept on the client side
+        // so they can simulate local failures without becoming server chat commands.
         String[] parts = command.split(" ");
         String testName = parts[0].toUpperCase();
 

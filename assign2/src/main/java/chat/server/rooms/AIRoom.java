@@ -19,14 +19,18 @@ public class AIRoom extends Room {
     }
 
     public void triggerAI() {
+        // AI generation is triggered manually by the authenticated AI command.
+        // It uses the room's original prompt configured at CREATE_AI_ROOM time.
         triggerAI(this.prompt);
     }
 
     public void triggerAI(String prompt) {
+        // The work runs in a virtual thread so the command handler does not block on Ollama.
         Thread.startVirtualThread(() -> generateBotResponse(prompt));
     }
 
     private void generateBotResponse(String customPrompt) {
+        // Serialize AI calls per room to avoid overlapping Bot responses with inconsistent context.
         aiLock.lock();
         try {
             List<Message> context = recentMessagesSnapshot(AI_CONTEXT_MESSAGE_LIMIT);

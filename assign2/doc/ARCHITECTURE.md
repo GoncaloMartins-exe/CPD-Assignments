@@ -237,8 +237,9 @@ classDiagram
         -prompt
         -OllamaClient ollamaClient
         -ReentrantLock aiLock
-        #afterUserMessage(Message)
-        -generateBotResponse()
+        +triggerAI()
+        +triggerAI(prompt)
+        -generateBotResponse(prompt)
     }
 
     class Message {
@@ -367,7 +368,7 @@ classDiagram
 | `RoomManager` | Room repository/factory | No | Stores all rooms and creates normal/AI rooms. |
 | `Room` | Base room | No | Owns members, history, joining/leaving, message broadcast. |
 | `NormalRoom` | Simple room | No | Normal chat room; inherits base room behavior. |
-| `AIRoom` | AI room | No | Starts AI virtual thread after user message and posts Bot response. |
+| `AIRoom` | AI room | No | Starts AI virtual thread when the authenticated `AI` command requests a Bot response. |
 | `Message` | Data record | No | Represents room message and formats protocol output. |
 | `OllamaClient` | External AI wrapper | Yes | Encapsulates the local Ollama HTTP call using Java SE `HttpClient`. |
 | `ProtocolParser` | Parser | No | Converts raw line into `Command`. |
@@ -414,7 +415,7 @@ flowchart TB
 | Server main thread | JVM | `ServerMain.main` | Create `SSLServerSocket`, accept clients, start client handler virtual threads. |
 | Client reader/control virtual thread | `ServerMain` | `ClientHandler.handle` | Handle one socket, authenticate/resume, read commands, dispatch commands. |
 | Client writer virtual thread | `ClientHandler.startWriterThread` | Writer loop using `ClientSession` queue | Send queued messages to one client. Also sends heartbeat `PING` when idle. |
-| AI response virtual thread | `AIRoom.afterUserMessage` | `AIRoom.generateBotResponse` | Generate Bot response and post it back into the room. |
+| AI response virtual thread | `AuthenticatedCommandRouter.triggerAi` / `AIRoom.triggerAI` | `AIRoom.generateBotResponse` | Generate Bot response and post it back into the room. |
 | Session cleanup virtual thread | `ChatServer` constructor | `ChatServer.sessionCleanupLoop` | Sleeps periodically and calls `SessionManager.cleanupExpiredSessions`. |
 
 For two clients, the server normally has:
@@ -672,18 +673,19 @@ The queue has a maximum capacity. If it is full, the oldest message is dropped b
 
 ## 13. AI-room flow
 
-`AIRoom` extends `Room`. User messages are broadcast normally, then a Bot generation virtual thread is started automatically. The authenticated `AI` command can also request another Bot response manually while the user is inside an AI room.
+`AIRoom` extends `Room`. In the current project version, normal user messages in an AI room are broadcast and stored like any other room message. The Bot response is requested manually with the authenticated `AI` command while the user is inside an AI room. This lets the room accumulate context first, then ask the Bot when the users want a summary/help response.
 
 ```mermaid
 flowchart TD
     U["User message in AI room"]
-    AI_CMD["AI command in AI room"]
     POST["Room.postUserMessage"]
-    BCAST["Broadcast user message"]
-    AFTER["AIRoom.afterUserMessage"]
+    BCAST["Broadcast and store user message"]
+    AI_CMD["AI command in AI room"]
+    ROUTER["AuthenticatedCommandRouter.triggerAi"]
+    TRIGGER["AIRoom.triggerAI"]
     VT["Start AI virtual thread"]
     LOCK["Acquire aiLock"]
-    SNAP["messagesSnapshot"]
+    SNAP["recentMessagesSnapshot"]
     LIMIT["Keep recent context"]
     CALL["OllamaClient.generate"]
     BOT["postBotMessage as Bot"]
@@ -692,9 +694,9 @@ flowchart TD
 
     U --> POST
     POST --> BCAST
-    BCAST --> AFTER
-    AFTER --> VT
-    AI_CMD --> VT
+    AI_CMD --> ROUTER
+    ROUTER --> TRIGGER
+    TRIGGER --> VT
     VT --> LOCK
     LOCK --> SNAP
     SNAP --> LIMIT
@@ -704,7 +706,7 @@ flowchart TD
     BBCAST --> UNLOCK
 ```
 
-The `aiLock` ensures that only one AI generation runs at a time per AI room. Without this, fast consecutive user messages could create overlapping Ollama calls and Bot replies could arrive in confusing order.
+The `aiLock` ensures that only one AI generation runs at a time per AI room. Without this, several users could request AI responses close together and create overlapping Ollama calls with confusing response order.
 
 Bot messages are not special at delivery time. They use the same `Room.addAndBroadcast` path as user messages. If Ollama is unavailable, the AI room posts a controlled Bot/error message instead of crashing the server.
 

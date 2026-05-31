@@ -54,6 +54,8 @@ public class ClientSession {
     }
 
     public void bindConnection(ConnectionContext newConnection, Thread newWriterThread) {
+        // A session survives broken sockets. On RESUME, this method attaches the new
+        // connection and interrupts the old writer so only the latest socket is used.
         lock.lock();
         try {
             if (this.connection != null) {
@@ -124,6 +126,8 @@ public class ClientSession {
     }
 
     public void send(String line) {
+        // Rooms never write directly to sockets. They enqueue messages here, and the
+        // session writer thread later drains the queue. This isolates slow clients.
         if (!isConnected) {
             System.out.println("[server] " + username + " is offline. Storing the message in the buffer...");
         }
@@ -139,6 +143,8 @@ public class ClientSession {
     }
 
     public void markDisconnected() {
+        // Mark the connection as temporarily unavailable while preserving the session
+        // for token-based recovery until expiration/cleanup.
         this.isConnected = false;
         this.disconnectedTimestamp = System.currentTimeMillis();
         this.outboundQueue.offer("[Server] --- You're offline!");

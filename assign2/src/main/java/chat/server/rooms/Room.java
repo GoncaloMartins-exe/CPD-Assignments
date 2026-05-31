@@ -114,6 +114,6 @@ public abstract class Room {
     }
 
     protected void afterUserMessage(Message message) {
-        // Normal rooms do nothing. AI rooms override this.
+        // Normal rooms do nothing. Subclasses may override this hook if they need post-message behavior.
     }
 }
