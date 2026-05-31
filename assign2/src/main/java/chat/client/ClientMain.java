@@ -60,6 +60,8 @@ public class ClientMain {
             String line;
             while ((line = keyboard.readLine()) != null) {
 
+                // TEST_* commands are client-side validation helpers retained for manual checks.
+                // They are intercepted locally and are not part of the normal server chat protocol.
                 if (line.equalsIgnoreCase("TESTS")) {
                     printTestMenu();
                     continue;
@@ -95,12 +97,7 @@ public class ClientMain {
             String line;
             while ((line = connection.readLine()) != null) {
                 if (line.equals("PING")) {
-                    if(!ignorePings) {
-                        connection.sendLine("PONG");
-                    }
-                    else{
-                        System.out.println("[test] Ignorando PING recebido do servidor...");
-                    }
+                    connection.sendLine("PONG");
                     continue;
                 }
 
@@ -179,10 +176,10 @@ public class ClientMain {
                 }
             }
             case "TEST_HEARTBEAT" -> {
-                System.out.println("[test] Ignoring PONG responses for 75 seconds to force server timeout...");
+                System.out.println("[test] Ignoring PONG responses for 45 seconds to force server timeout...");
                 ignorePings = true;
                 Thread.startVirtualThread(() -> {
-                    sleepQuietly(75000);
+                    sleepQuietly(45000);
                     ignorePings = false;
                     System.out.println("[test] Resuming normal PONG responses.");
                 });

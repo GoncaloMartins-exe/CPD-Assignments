@@ -17,7 +17,7 @@ The project implements an authenticated chat server with secure TCP/TLS communic
 | Chat rooms | Users can list rooms, join existing rooms, and create normal rooms by joining a new room name. |
 | Room timeline | Messages are formatted with room and sender information. |
 | Immediate message delivery | Each authenticated session has a writer thread that sends queued messages even if the user is idle. |
-| AI rooms | `CREATE_AI_ROOM <room> | <prompt>` creates an AI room; user messages trigger Bot responses through Ollama. |
+| AI rooms | `CREATE_AI_ROOM <room> | <prompt>` creates an AI room; the `AI` command manually requests a Bot response through Ollama. |
 | Concurrency safety | Shared structures use ordinary Java collections protected by locks. |
 | No forbidden concurrent collections | The project avoids `ConcurrentHashMap`, `BlockingQueue`, `CopyOnWriteArrayList`, and similar concurrent collection implementations. |
 | Slow-client protection | Per-session outbound queues prevent slow clients from blocking room broadcasts. |
@@ -152,7 +152,7 @@ QUIT
 | `LIST_ROOMS` | Lists available rooms. |
 | `JOIN <roomName>` | Enters a room. If it does not exist, a normal room is created. |
 | `CREATE_AI_ROOM <roomName> | <prompt>` | Creates an AI room with an instruction prompt. |
-| `MSG <message>` | Sends a message to the current room. In AI rooms, this also triggers a Bot response. |
+| `MSG <message>` | Sends a message to the current room. |
 | `AI` | Manually requests another Bot response while inside an AI room. |
 | `LEAVE` | Leaves the current room. |
 | `HELP` | Prints available commands. |
@@ -223,9 +223,10 @@ LOGIN alice alice
 CREATE_AI_ROOM Planning | Summarize the availability suggestions and propose a common meeting time
 JOIN Planning
 MSG I can meet Monday morning
+AI
 ```
 
-When a user message is posted in an AI room, the room sends recent conversation context and the room prompt to Ollama. The response is written back to the same room under the username `Bot`.
+Inside an AI room, use the `AI` command to send the recent room context and the room prompt to Ollama. The response is written back to the same room under the username `Bot`.
 
 The default model is `llama3`. It can be changed with a JVM system property if needed:
 
@@ -233,7 +234,7 @@ The default model is `llama3`. It can be changed with a JVM system property if n
 ./gradlew runServer -Dchat.ollama.model=<model-name>
 ```
 
-The `AI` command can be used inside an AI room to manually request another Bot response.
+The `AI` command is the intended manual trigger for Bot responses inside an AI room.
 
 ## Fault tolerance and reconnect
 

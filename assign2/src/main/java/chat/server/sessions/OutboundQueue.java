@@ -5,6 +5,8 @@ import java.util.concurrent.locks.Condition;
 import java.util.concurrent.locks.ReentrantLock;
 
 public class OutboundQueue {
+    // Custom bounded queue implemented with locks/conditions instead of java.util.concurrent collections.
+    // The assignment allows java.util.concurrent.locks but forbids concurrent collection implementations.
     private final ReentrantLock lock = new ReentrantLock();
     private final Condition notEmpty = lock.newCondition();
 
@@ -16,9 +18,11 @@ public class OutboundQueue {
     }
 
     public void offer(String message) {
+        // Called by rooms/server events. Signal wakes the writer thread if it is waiting.
         lock.lock();
         try {
             if (queue.size() >= capacity) {
+                // Drop oldest message instead of letting one slow client grow memory forever.
                 queue.removeFirst();
             }
 
@@ -53,6 +57,8 @@ public class OutboundQueue {
     }
 
     public String poll(long timeout, java.util.concurrent.TimeUnit unit) throws InterruptedException {
+        // Used by the writer thread. It sleeps while empty and returns null on timeout,
+        // which lets the writer send a heartbeat PING.
         lock.lock();
         try {
             long nanos = unit.toNanos(timeout);

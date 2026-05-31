@@ -25,6 +25,8 @@ public class ClientHandler {
     }
 
     public void handle(Socket socket) {
+        // This method runs in one virtual thread per accepted client connection.
+        // It acts as the reader/control side: authenticate, start the writer, then dispatch commands.
         ClientSession session = null;
         try (ConnectionContext connection = new ConnectionContext(socket)) {
             connection.writeLine("OK WELCOME");
@@ -46,6 +48,8 @@ public class ClientHandler {
             System.out.println("[server] Connection lost with client (" + username + "): " + e.getMessage());
         } finally {
             if (session != null && server.sessionManager().containsToken(session.token())) {
+                // Unexpected TCP/TLS loss does not destroy the session.
+                // The token remains recoverable until it expires or LOGOUT invalidates it.
                 session.markDisconnected();
                 System.out.println("[server] Session of " + session.username() + " stored for recovery.");
             }
@@ -130,6 +134,8 @@ public class ClientHandler {
     }
 
     private void startWriterThread(ClientSession session, ConnectionContext connection) {
+        // The writer side is separate from the reader side so room messages can be delivered
+        // even when the client is idle and not sending commands.
         Thread writer = Thread.startVirtualThread(() -> {
             try {
                 while (!connection.isClosed() && !Thread.currentThread().isInterrupted()) {
@@ -143,6 +149,8 @@ public class ClientHandler {
                     }
 
                     if (message == null) {
+                        // No outbound messages arrived during the heartbeat interval, so send PING.
+                        // A healthy client answers with PONG, which the reader thread consumes.
                         System.out.println("[server] PING to " + session.username());
                         connection.writeLine("PING");
                     } else {
@@ -158,6 +166,8 @@ public class ClientHandler {
     }
 
     private void readCommands(ClientSession session, ConnectionContext connection) throws IOException {
+        // After authentication, this reader loop processes the user protocol commands.
+        // Socket timeout is used together with PING/PONG to detect dead connections.
         try {
             connection.setSoTimeout(Constants.HEARTBEAT_TIMEOUT_MILLIS);
 

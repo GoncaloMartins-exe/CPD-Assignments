@@ -16,6 +16,8 @@ public class ChatServer {
     private final RoomManager roomManager = new RoomManager(new OllamaClient("http://localhost:11434"));
 
     public ChatServer() {
+        // A lightweight virtual thread periodically removes expired disconnected sessions.
+        // This keeps recoverable sessions alive for RESUME while preventing stale tokens from leaking memory forever.
         Thread.startVirtualThread(this::sessionCleanupLoop);
     }
 
