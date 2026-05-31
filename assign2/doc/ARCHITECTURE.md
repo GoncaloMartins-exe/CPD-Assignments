@@ -24,7 +24,7 @@ flowchart LR
     S --> AUTH[Authentication]
     S --> SESS[Session management]
     S --> ROOMS[Room management]
-    S --> AI[AI room / Ollama hook]
+    S --> AI[AI room / Ollama integration]
 ```
 
 The protocol is line-based. Each command or response is one text line transported through a TLS socket.
@@ -55,7 +55,7 @@ flowchart TB
     SERVER --> SAFE[chat.server.safeStorage]
     ROOMS --> AI[chat.server.ai]
 
-    CLIENT_LABEL[Client connection, keyboard input, receiver loop, reconnect helper] -.-> CLIENT
+    CLIENT_LABEL[Client connection, keyboard input thread, receive/reconnect loop] -.-> CLIENT
     COMMON_LABEL[Constants and TLS setup] -.-> COMMON
     SERVER_LABEL[Server startup and connection lifecycle] -.-> SERVER
     AUTH_LABEL[Users, passwords, registration, tokens] -.-> AUTH
@@ -77,7 +77,7 @@ flowchart TB
 | `chat.server.auth` | Login, registration, user persistence, password hashing, token generation. |
 | `chat.server.sessions` | Persistent user sessions, reconnect state, outbound queues. |
 | `chat.server.rooms` | Room management, broadcast, message history, normal rooms, AI rooms. |
-| `chat.server.ai` | Local LLM/Ollama integration wrapper. |
+| `chat.server.ai` | Local LLM/Ollama integration wrapper using Java SE HttpClient. |
 | `chat.server.protocol` | Command parser, command enum, protocol objects. |
 | `chat.server.commands` | Authenticated command routing. |
 | `chat.server.safeStorage` | Lock-based wrappers for normal Java collections. |
@@ -269,6 +269,7 @@ classDiagram
         LIST_ROOMS
         JOIN
         CREATE_AI_ROOM
+        AI
         MSG
         LEAVE
         HELP
@@ -362,7 +363,7 @@ classDiagram
 | `NormalRoom` | Simple room | No | Normal chat room; inherits base room behavior. |
 | `AIRoom` | AI room | No | Starts AI virtual thread after user message and posts Bot response. |
 | `Message` | Data record | No | Represents room message and formats protocol output. |
-| `OllamaClient` | External AI wrapper | Yes | Encapsulates local LLM/Ollama call; currently the integration hook. |
+| `OllamaClient` | External AI wrapper | Yes | Encapsulates the local Ollama HTTP call using Java SE `HttpClient`. |
 | `ProtocolParser` | Parser | No | Converts raw line into `Command`. |
 | `Command` | Data record | No | Parsed command name, args, and raw tail. |
 | `CommandType` | Enum | No | Known protocol commands. |
@@ -536,7 +537,8 @@ flowchart TD
     AUTHCHECK -->|Yes| ROUTER[AuthenticatedCommandRouter]
     ROUTER --> LIST[LIST_ROOMS]
     ROUTER --> JOIN[JOIN]
-    ROUTER --> AI[CREATE_AI_ROOM]
+    ROUTER --> CREATEAI[CREATE_AI_ROOM]
+    ROUTER --> MANUALAI[AI]
     ROUTER --> MSG[MSG]
     ROUTER --> LEAVE[LEAVE]
     ROUTER --> LOGOUT[LOGOUT]
@@ -652,19 +654,21 @@ The queue has a maximum capacity. If it is full, the oldest message is dropped b
 
 ## 13. AI-room flow
 
-`AIRoom` extends `Room`. User messages are broadcast normally, then a Bot generation virtual thread is started.
+`AIRoom` extends `Room`. User messages are broadcast normally, then a Bot generation virtual thread is started automatically. The authenticated `AI` command can also request another Bot response manually while the user is inside an AI room.
 
 ```mermaid
 flowchart TD
     U["User message in AI room"]
+    AI_CMD["AI command in AI room"]
     POST["Room.postUserMessage"]
     BCAST["Broadcast user message"]
     AFTER["AIRoom.afterUserMessage"]
-    VT["Start virtual thread"]
+    VT["Start AI virtual thread"]
     LOCK["Acquire aiLock"]
     SNAP["messagesSnapshot"]
-    CALL["OllamaClient.generate(prompt, context)"]
-    BOT["postBotMessage"]
+    LIMIT["Keep recent context"]
+    CALL["OllamaClient.generate"]
+    BOT["postBotMessage as Bot"]
     BBCAST["Broadcast Bot message"]
     UNLOCK["Release aiLock"]
 
@@ -672,21 +676,22 @@ flowchart TD
     POST --> BCAST
     BCAST --> AFTER
     AFTER --> VT
+    AI_CMD --> VT
     VT --> LOCK
     LOCK --> SNAP
-    SNAP --> CALL
+    SNAP --> LIMIT
+    LIMIT --> CALL
     CALL --> BOT
     BOT --> BBCAST
     BBCAST --> UNLOCK
-
 ```
 
-The `aiLock` ensures that only one AI generation runs at a time per AI room. Without this, fast consecutive user messages could create overlapping AI calls and Bot replies could arrive in confusing order.
+The `aiLock` ensures that only one AI generation runs at a time per AI room. Without this, fast consecutive user messages could create overlapping Ollama calls and Bot replies could arrive in confusing order.
 
-Bot messages are not special at delivery time. They use the same `Room.addAndBroadcast` path as user messages.
-
+Bot messages are not special at delivery time. They use the same `Room.addAndBroadcast` path as user messages. If Ollama is unavailable, the AI room posts a controlled Bot/error message instead of crashing the server.
 
 ---
+
 
 ## 14. TLS and security architecture
 
@@ -982,11 +987,35 @@ sequenceDiagram
 | Shared-state safety | Explicit locks around maps, rooms, sessions, queues. |
 | Slow-client protection | Per-session outbound queues isolate slow clients. |
 | Room consistency | Room lock protects member set and message history. |
-| AI as distributed component | `AIRoom` calls local LLM through `OllamaClient` hook. |
+| AI as distributed component | `AIRoom` calls a local Ollama service through `OllamaClient` and posts responses as `Bot`. |
 
 ---
 
-## 22. Current limitations and possible improvements
+## 22. Scenario checks
+
+The normal client stays focused on user-facing chat commands. Validation flows are placed outside the interactive client, under `src/test/java/chat/tests/ScenarioChecks.java` and `scripts/run-scenario.sh`.
+
+```mermaid
+flowchart LR
+    SCRIPT[run-scenario.sh] --> SCENARIOS[ScenarioChecks]
+    SCENARIOS --> RECONNECT[reconnect]
+    SCENARIOS --> HEARTBEAT[heartbeat]
+    SCENARIOS --> SLOW[slow-client]
+    SCENARIOS --> CONCURRENT[concurrent]
+    SCENARIOS --> INVALID[invalid-token]
+
+    RECONNECT --> RESUME[validates RESUME token recovery]
+    HEARTBEAT --> PING[validates PING / PONG timeout]
+    SLOW --> QUEUE[validates slow-client isolation]
+    CONCURRENT --> LOCKS[validates lock-protected shared state]
+    INVALID --> ERR[validates invalid token rejection]
+```
+
+These checks are not normal chat commands. They are practical validation flows that exercise the distributed behavior required by the assignment.
+
+---
+
+## 23. Current limitations and possible improvements
 
 The architecture is complete enough for the main assignment goals, but these improvements can still strengthen it:
 
@@ -998,6 +1027,6 @@ The architecture is complete enough for the main assignment goals, but these imp
 
 ---
 
-## 23. One-paragraph summary
+## 24. One-paragraph summary
 
 The system is organized around a secure TLS server that accepts each client connection in a virtual thread. After authentication, a persistent `ClientSession` represents the user independently from the socket. Each session has a current room and an outbound queue. Room broadcasts add messages to room history, copy the current member list under a lock, and enqueue the formatted message to each member session. Per-session writer threads drain those queues and write to client sockets, preventing slow clients from blocking the room. Authentication uses persisted PBKDF2 password records, session resume uses secure random tokens, and TLS protects credentials, tokens, and messages in transit. Shared data is protected using explicit locks rather than forbidden concurrent collection implementations.
