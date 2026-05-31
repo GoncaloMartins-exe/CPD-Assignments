@@ -133,6 +133,7 @@ public class AuthenticatedCommandRouter {
 
     private boolean logout(ClientSession session, ConnectionContext connection, Command command) {
         connection.writeLine("OK LOGOUT");
+        session.currentRoom().ifPresent(room -> room.leave(session));
         server.sessionManager().invalidate(session.token());
         connection.close();
         return false;
@@ -140,6 +141,8 @@ public class AuthenticatedCommandRouter {
 
     private boolean quit(ClientSession session, ConnectionContext connection, Command command) {
         connection.writeLine("OK BYE");
+        session.currentRoom().ifPresent(room -> room.leave(session));
+        server.sessionManager().invalidate(session.token());
         connection.close();
         return false;
     }

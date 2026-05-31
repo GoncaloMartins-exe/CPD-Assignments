@@ -37,17 +37,29 @@ public class ClientHandler {
             startWriterThread(session, connection);
             readCommands(session, connection);
 
-            System.out.println("[server] Connection ended for user: " + session.username());
+            if (session != null) {
+                System.out.println("[server] Connection terminated by user: " + session.username());
+            }
         } catch (SocketTimeoutException e) {
             String username = (session != null) ? session.username() : "unknown";
             System.out.println("[server] Heartbeat timeout: Client " + username + " did not respond. Disconnecting...");
+
+            if (session != null){
+                server.sessionManager().invalidate(session.token());
+            }
         } catch (IOException e) {
             String username = (session != null) ? session.username() : "unknown";
             System.out.println("[server] Connection lost with client (" + username + "): " + e.getMessage());
         } finally {
-            if (session != null && server.sessionManager().containsToken(session.token())) {
-                session.markDisconnected();
-                System.out.println("[server] Session of " + session.username() + " stored for recovery.");
+            if (session != null) {
+                if(server.sessionManager().containsToken(session.token())){
+                    session.markDisconnected();
+                    System.out.println("[server] Connection terminated by user: " + session.username());
+                    System.out.println("[server] Session of " + session.username() + " stored for recovery.");
+                }
+                else{
+                    System.out.println("[server] Session for " + session.username() + " closed permanently.");
+                }
             }
         }
     }
@@ -64,6 +76,12 @@ public class ClientHandler {
             switch (command.type()) {
                 case PONG -> {
                     continue;
+                }
+
+                case QUIT -> {
+                    connection.writeLine("OK BYE");
+                    connection.close();
+                    return null;
                 }
 
                 case LOGIN -> {
