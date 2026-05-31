@@ -95,7 +95,12 @@ public class ClientMain {
             String line;
             while ((line = connection.readLine()) != null) {
                 if (line.equals("PING")) {
-                    connection.sendLine("PONG");
+                    if(!ignorePings) {
+                        connection.sendLine("PONG");
+                    }
+                    else{
+                        System.out.println("[test] Ignorando PING recebido do servidor...");
+                    }
                     continue;
                 }
 
@@ -174,7 +179,7 @@ public class ClientMain {
                 }
             }
             case "TEST_HEARTBEAT" -> {
-                System.out.println("[test] Ignoring PONG responses for 45 seconds to force server timeout...");
+                System.out.println("[test] Ignoring PONG responses for 75 seconds to force server timeout...");
                 ignorePings = true;
                 Thread.startVirtualThread(() -> {
                     sleepQuietly(75000);
