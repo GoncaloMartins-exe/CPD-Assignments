@@ -209,7 +209,19 @@ Generated certificate files are runtime artifacts and should not be committed.
 
 AI rooms use a local Ollama HTTP endpoint.
 
-Start Ollama separately, for example:
+The normal server script does not start Ollama automatically, because the server should still run on machines without Ollama, Docker, or sudo access. To prepare Ollama for AI rooms, use the optional helper script:
+
+```bash
+./scripts/run-ollama.sh llama3
+```
+
+On Windows:
+
+```bat
+scripts\run-ollama.bat llama3
+```
+
+The script starts `ollama serve` in the background if needed and pulls the selected model if it is missing. You can also do the same manually:
 
 ```bash
 ollama serve

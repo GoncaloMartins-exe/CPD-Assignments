@@ -61,6 +61,9 @@ flowchart TB
     AUTH_LABEL[Users, passwords, registration, tokens] -.-> AUTH
     SESS_LABEL[Persistent user sessions and outbound queues] -.-> SESS
     ROOMS_LABEL[Rooms, room history, broadcast, AI rooms] -.-> ROOMS
+
+Operational note: Ollama is treated as an external local service. The normal server script does not start Docker or require sudo. If AI rooms are needed, `./scripts/run-ollama.sh llama3` can be run separately to start `ollama serve` and pull the model if missing.
+
     PROTO_LABEL[Line parser and command enum] -.-> PROTO
     CMDS_LABEL[Authenticated command router] -.-> CMDS
     SAFE_LABEL[Lock-based wrappers around normal collections] -.-> SAFE
