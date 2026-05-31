@@ -94,6 +94,11 @@ public class ClientMain {
         try {
             String line;
             while ((line = connection.readLine()) != null) {
+
+                if (slowMode) {
+                    sleepQuietly(3000);
+                }
+
                 if (line.equals("PING")) {
                     if(!ignorePings) {
                         connection.sendLine("PONG");
